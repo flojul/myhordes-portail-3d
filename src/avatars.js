@@ -1,0 +1,21 @@
+// Images de profil inventées pour la démo : des vues de la ville. La vraie extension montrera celle de chaque joueur.
+import p1 from '../assets/profils/p01.jpg';
+import p2 from '../assets/profils/p02.jpg';
+import p3 from '../assets/profils/p03.jpg';
+import p4 from '../assets/profils/p04.jpg';
+import p5 from '../assets/profils/p05.jpg';
+import p6 from '../assets/profils/p06.jpg';
+import p7 from '../assets/profils/p07.jpg';
+import p8 from '../assets/profils/p08.jpg';
+import p9 from '../assets/profils/p09.jpg';
+import p10 from '../assets/profils/p10.jpg';
+import p11 from '../assets/profils/p11.jpg';
+import p12 from '../assets/profils/p12.jpg';
+import p13 from '../assets/profils/p13.jpg';
+import p14 from '../assets/profils/p14.jpg';
+import p15 from '../assets/profils/p15.jpg';
+import p16 from '../assets/profils/p16.jpg';
+import p17 from '../assets/profils/p17.jpg';
+import p18 from '../assets/profils/p18.jpg';
+import p19 from '../assets/profils/p19.jpg';
+export const AV = [p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19];

@@ -2,9 +2,10 @@
 import { $, el } from './base.js';
 import { G } from './images.js';
 import { X } from './images2.js';
+import { Y } from './images3.js';
 import { O, id, J, compte } from './jeu.js';
-export { $, el, G, X };
-export const img = (k, alt = '') => { const i = el('img'); i.src = G[k] || X[k] || G.g_small_help; i.alt = alt; return i; };
+export { $, el, G, X, Y };
+export const img = (k, alt = '') => { const i = el('img'); i.src = G[k] || Y[k] || X[k] || G.g_small_help; i.alt = alt; return i; };
 export const ajout = (p, L) => { p.append(...L.flat(3).filter((x) => x != null && x !== false && x !== '')); return p; };
 export const div = (c, ...n) => ajout(el('div', c), n), p = (t, c = '') => el('p', c, t), petit = (t) => el('p', 'petit', t);
 export const vif = (e, f) => { e.tabIndex = 0; e.setAttribute('role', 'button'); e.onclick = f; e.onkeydown = (q) => { if (q.key === 'Enter' || q.key === ' ') { q.preventDefault(); f({ currentTarget: e, detail: 0 }); } }; return e; };
@@ -38,5 +39,18 @@ export const inventaire = (L, agit, { max, vide = 'Vide', titre: ti, nom, genre 
   u.append(...L.map(([k, q]) => objetLi(k, q, agit, ti))); if (max) for (let i = compte(L); i < max; i++) u.append(el('li', 'free')); else if (!L.length) u.append(el('li', 'rien', vide)); return u;
 };
 export const parCategories = (cats, agit, ti, extra) => { const u = el('ul', 'inventory inventory-react bank'); for (const [c, t, L] of cats) { u.append(ajout(el('li', 'category'), [t, extra?.(c)]), ...L.map(([k, q]) => objetLi(k, q, agit, ti))); } return u; };
-let quand; export function dit(t) { const d = $('#dit'); d.textContent = t; d.classList.add('la'); clearTimeout(quand); quand = setTimeout(() => d.classList.remove('la'), 2600 + t.length * 45); }
-export function confirme(t, f, oui = 'Oui') { const c = $('#confirme'), avant = document.activeElement, fin = () => { c.classList.remove('la'); c.replaceChildren(); avant?.focus?.(); }; c.replaceChildren(div('cadre', p(t), actions(bouton(oui, () => { fin(); f(); }), bouton('Annuler', fin)))); c.classList.add('la'); c.querySelector('button').focus(); c.onclick = (e) => { if (e.target === c) fin(); }; c.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fin(); } }; }
+// Notifications du jeu : mêmes couleurs, même mouvement, même durée (cinq secondes, le temps s'arrête sous la souris, trois à la fois)
+export function dit(t, genre = 'notice') {
+  const N = $('#notifications'), d = div(genre); ajout(d, Array.isArray(t) ? t : [t]); let k; const cache = () => { if (d.classList.contains('disappear')) return; clearTimeout(k); d.classList.remove('show'); d.classList.add('disappear'); d.style.marginTop = `-${d.clientHeight}px`; setTimeout(() => d.remove(), 500); }, arme = () => { clearTimeout(k); k = setTimeout(cache, 5000); };
+  d.onclick = cache; d.onpointerenter = () => clearTimeout(k); d.onpointerleave = arme; arme(); N.append(d); setTimeout(() => d.classList.add('show'), 20); [...N.children].slice(0, Math.max(0, N.children.length - (innerWidth < 600 ? 1 : 3))).forEach((x) => x.click());
+}
+export const refus = (t) => { dit(t, 'error'); }, outil = (k) => { const s = el('span', 'tool'), o = O[id(k)] || {}; s.append(img('o_' + o.i), ' ' + (o.n || k)); return s; };
+export function confirme(t, f, oui = 'Oui') { const c = $('#confirme'), avant = document.activeElement, fin = () => { c.classList.remove('la'); c.annule = null; avant?.focus?.(); }; c.replaceChildren(div('cadre', p(t), actions(bouton(oui, () => { fin(); f(); }), bouton('Annuler', fin)))); c.classList.add('la'); c.annule = fin; c.querySelector('button').focus(); c.onclick = (e) => { if (e.target === c) fin(); };  }
+
+/* Bulles du jeu : la même boîte sombre, sous la souris ou l'élément qui a le focus */
+let bulleDe = null; const bulleE = () => $('#infobulle') || document.body.appendChild(Object.assign(div('tooltip'), { id: 'infobulle' }));
+const place = (x, y) => { const b = bulleE(), r = b.getBoundingClientRect(); b.style.left = Math.max(6, Math.min(x + 14, innerWidth - r.width - 8)) + 'px'; b.style.top = (y + 18 + r.height > innerHeight - 6 ? Math.max(6, y - r.height - 12) : y + 18) + 'px'; };
+export function cacheBulle() { bulleDe = null; $('#infobulle')?.classList.remove('la'); }
+export const bulle = (e, f, c = 'help') => { const montre = (x, y) => { const b = bulleE(), n = typeof f === 'function' ? f() : f; if (!n) return; b.className = 'tooltip ' + c; b.replaceChildren(); ajout(b, [n]); bulleDe = e; place(x, y); b.classList.add('la'); }; e.addEventListener('pointerenter', (q) => { if (q.pointerType !== 'touch') montre(q.clientX, q.clientY); }); e.addEventListener('pointermove', (q) => { if (bulleDe === e) place(q.clientX, q.clientY); }); e.addEventListener('pointerleave', () => { if (bulleDe === e) cacheBulle(); }); e.addEventListener('focus', () => { if (e.matches(':focus-visible')) { const r = e.getBoundingClientRect(); montre(r.left, r.bottom - 12); } }); e.addEventListener('blur', () => { if (bulleDe === e) cacheBulle(); }); e.addEventListener('click', (q) => { if (e.classList.contains('help-button')) { q.stopPropagation(); montre(q.clientX, q.clientY); } else cacheBulle(); }); return e; };
+export const btnAide = (...n) => { const a = el('a', 'help-button', 'Aide'); a.tabIndex = 0; return bulle(a, () => n.flat()); };
+export const fort = (t) => el('strong', '', t), br = () => el('br');

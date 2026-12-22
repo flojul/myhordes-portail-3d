@@ -39,7 +39,7 @@ input[type=range] { accent-color: var(--or); width: 170px; }
   #barre { left: 0; right: 0; bottom: 0; transform: none; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding: 18px 12px 14px; }
   #volet { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 62dvh; transform: translateY(calc(100% + 20px)); }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .etiquette, .bouton { transition: none; } }
 /* Essai 2 */
 header p { color: #f3e6cd; }
 #volet { z-index: 600; } #volet.gros { width: 420px; } #barre { z-index: 550; }

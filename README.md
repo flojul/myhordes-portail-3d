@@ -57,6 +57,6 @@ Chaque envoi sur `main` remet la démo en ligne.
 | Marche des zombies | [100STYLE](https://www.ianxmason.com/100style/), Ian Mason, adaptée aux personnages | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr) |
 | Matières et quelques objets | [Poly Haven](https://polyhaven.com) | CC0 |
 | Moteur 3D | [three.js](https://threejs.org) | [MIT](LICENCES/MIT-three.js.txt) |
-| Polices Nunito et Courier Prime | Google Fonts | [SIL OFL 1.1](https://openfontlicense.org) |
+| Polices Nunito et Courier Prime | Google Fonts | [SIL OFL 1.1](LICENCES/OFL-Nunito-CourierPrime.txt) |
 
 À cause des images du jeu, l'ensemble ne peut pas être utilisé à des fins commerciales.
