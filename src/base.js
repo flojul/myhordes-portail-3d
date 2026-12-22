@@ -116,6 +116,8 @@ export function boue(x, z) {
   else m = Math.max(.75 * g(r - R - 2.5, 3.5), z > 0 ? .9 * g(x + Math.sin(z * .07) * 3, 2.6) * (1 - lisse(60, 130, z)) : 0);
   return Math.min(1, m);
 }
+// Hauteur du terrain tel qu'il est dessiné : loin de la ville ses mailles sont larges et s'écartent de sol()
+export function solVu(x, z) { const n = 220, f = (v) => Math.sign(v) * (Math.abs(v) / 940) ** .4 * n, g = (i) => Math.sign(i) * (Math.abs(i) / n) ** 2.5 * 940, i = Math.floor(f(x)), j = Math.floor(f(z)), x0 = g(i), x1 = g(i + 1), z0 = g(j), z1 = g(j + 1), u = (x - x0) / (x1 - x0), v = (z - z0) / (z1 - z0); return (sol(x0, z0) * (1 - u) + sol(x1, z0) * u) * (1 - v) + (sol(x0, z1) * (1 - u) + sol(x1, z1) * u) * v; }
 export async function terrain() {
   const [sd, sn, bd, bn] = await Promise.all([charge(T.sable_d, true), charge(T.sable_n), charge(T.boue_d, true), charge(T.boue_n)]);
   mats.sable = new THREE.MeshStandardMaterial({ map: sd, normalMap: sn, vertexColors: true, roughness: .96 });
