@@ -1,6 +1,6 @@
 // Essai 3 : données inventées. Dans le vrai portail, tout cela viendrait des pages du jeu.
 export const NIVEAUX = ['Lit de camp', 'Tente', 'Taudis', 'Baraque', 'Maison', 'Maison clôturée', 'Abri fortifié', 'Bunker', 'Château'], DEF = [0, 1, 4, 9, 16, 25, 36, 49, 64], HAUT = [1.1, 2.2, 2.7, 3.9, 4.5, 4.5, 4.4, 4.8, 9], PA_NIV = [0, 2, 4, 5, 6, 6, 7, 7, 8];
-export const VILLE = 'Fort-Gamelle';
+export let VILLE = 'Fort-Gamelle'; export const nommeVille = (n) => { VILLE = n; };
 export const FEM = ['Mireille', 'Petra', 'Anouk', 'Solveig', 'Ines', 'Margot', 'Zelda', 'Yasmine', 'Odile', 'Freya', 'Lucette', 'Naïma', 'Capucine', 'Ondine', 'Salomé', 'Ingrid', 'Rosalie', 'Tamara', 'Joséphine', 'Garance'], HOM = ['Osman', 'Lucien', 'Dario', 'Bruno', 'Gaspard', 'Idris', 'Marcel', 'Tibor', 'Achille', 'Kofi', 'Edgar', 'Vasco', 'Hippolyte', 'Nestor', 'Raoul', 'Anselme', 'Basile', 'Milo', 'Ferdinand'];
 
 // Chantiers. s = côté du rempart, x = place le long de ce côté ; coin = grand terrain d'angle. fait/pa : PA mis / PA à mettre

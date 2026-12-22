@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Portail 3D pour MyHordes (non officiel)",
+  "version": "0.2.0",
+  "description": "Montre votre ville MyHordes en 3D derrière les vraies pages du jeu. Script non officiel : ne joue pas à votre place et n'envoie rien ailleurs.",
+  "minimum_chrome_version": "111",
+  "content_scripts": [{ "matches": ["https://myhordes.eu/*", "https://myhordes.de/*", "https://myhordes.fr/*", "https://myhord.es/*", "http://myhordes.localhost/*"], "js": ["pont.js"], "run_at": "document_idle" }],
+  "web_accessible_resources": [{ "resources": ["portail/index.html"], "matches": ["https://myhordes.eu/*", "https://myhordes.de/*", "https://myhordes.fr/*", "https://myhord.es/*", "http://myhordes.localhost/*"] }],
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' blob: data:; frame-src 'none'" }
+}

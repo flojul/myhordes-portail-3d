@@ -65,6 +65,7 @@ export const evolutifs = () => CH.filter((k) => fini(k) && k.v && EVOTXT[k.n] &&
 evolutifs().forEach((k) => { k.votes = hache(k.n) % 6; });
 export const defCh = (k) => (k.n === 'Cimetière cadenassé' ? [3, 7, 14][k.niv] * citoyens.filter((c) => !c.vivant).length : EVO[k.n]?.[k.niv] ?? k.d);
 export function defense() {
+  if (T.defense != null) return { L: [['Défense de la ville, selon le jeu', T.defense]], total: T.defense };
   const V = citoyens.filter((c) => c.vivant), L = [['Défense de base', 10], ['Chantiers', CH.filter((k) => fini(k)).reduce((s, k) => s + defCh(k), 0)], ['Maisons des citoyens', Math.floor(V.reduce((s, c) => s + DEF[c.niveau], 0) * .4)], ['Objets défensifs en banque', Math.floor(banque.filter(([k]) => O[id(k)]?.c === 'Armor').reduce((s, x) => s + x[1], 0) * (fini('Fixations de défenses') ? 1.5 : 1))], ['Gardiens présents', V.filter((c) => c.metier === 'guardian' && !c.dehors).length * 5], ['Veilleurs inscrits', V.filter((c) => c.veille).length * 10], ['Âmes purifiées', T.ame * 2], ['Défenses temporaires', T.temp + T.decharge]];
   return { L, total: L.reduce((s, x) => s + x[1], 0) };
 }
@@ -111,6 +112,8 @@ export const BATS = [[2, -1, 'Maison d’un citoyen', 'r_maison', 0], [3, 2, 'Ca
 { const r = alea(77), Z = { '1,0': 3, '-1,0': 0, '-2,0': 6, '0,-1': 9, '0,-2': 4, '0,1': 2, '1,-1': 14, '-1,-1': 5, '2,-1': 7, '2,1': 6, '3,1': 11, '-3,2': 4, '0,4': 1, '-1,-2': 2, '0,3': 3, '-2,1': 0 }, P = ['2,0', '1,1', '-2,-1', '1,-2', '3,2', '3,0', '0,2', '-1,1', '-2,2', '-3,-2', '-1,3', '4,1', '5,1', '-5,0', '-4,0', '0,-5', '0,-4', '0,-3', '-3,0', '-1,4', '2,2'];
   for (let y = -DEMI; y <= DEMI; y++) for (let x = -DEMI; x <= DEMI; x++) { const k = cle(x, y), vue = k in Z || (!x && !y), d = Math.hypot(x, y), z = vue ? Z[k] || 0 : r() < .3 ? 0 : Math.floor(r() ** 1.6 * (4 + d * 2.6)), B = BATS.find((b) => b[0] === x && b[1] === y); carte.set(k, { x, y, z, morts: 0, etat: vue ? 'vue' : P.includes(k) ? 'passee' : 'inconnue', epuise: r() < .16, fouilles: 0, bat: B ? { ...(EXPLO[B[2]] || bat(B[2])), m: B[3], sable: B[4], vide: false } : null, sol: [], marque: '', camp: 0, chat: [], fouilleA: -99 }); }
   const S = (k, ...o) => { carte.get(k).sol = o; }; S('1,0', ['wood2', 1]); S('2,1', ['metal', 2], ['chest_tools', 1]); S('0,-1', ['water', 1]); S('-1,0', ['wood_bad', 2]); carte.get('1,-1').marque = 'Trop de zombies'; carte.get('2,1').chat = [['Naïma', '09:44', 'Freya fouille, je surveille.']]; carte.get('1,0').epuise = true; carte.get('-1,0').epuise = false; }
+// Zombies d'une case : le nombre exact, ou la fourchette quand le jeu ne donne qu'un niveau de danger
+export const zombies = (c) => (c.exact === false ? ['0', '1 ou 2', '2 à 5', '4 ou plus', '9 ou plus'][c.danger] ?? '?' : String(c.z)), zTexte = (c) => (c.exact === false ? c.danger == null ? 'zombies : nombre inconnu' : c.danger ? `${zombies(c)} zombies` : 'aucun zombie' : c.z ? `${c.z} zombie${c.z > 1 ? 's' : ''}` : 'aucun zombie');
 export const MARQUES = ['', 'Encore des objets', 'Zone épuisée', 'Trop de zombies', 'Bâtiment à fouiller', 'Point de rendez-vous', 'Demande de l’aide', 'Âme repérée'];
 export const ici = () => carte.get(cle(J.x, J.y)), surCase = (c) => citoyens.filter((q) => q.vivant && q.dehors && q.dehors[0] === c.x && q.dehors[1] === c.y);
 export const suite = [];                                 // citoyens escortés
