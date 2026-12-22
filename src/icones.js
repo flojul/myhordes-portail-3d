@@ -1,0 +1,14 @@
+export { default as home0 } from '../assets/jeu/divers/home_lv0.gif';
+export { default as home1 } from '../assets/jeu/divers/home_lv1.gif';
+export { default as home2 } from '../assets/jeu/divers/home_lv2.gif';
+export { default as home3 } from '../assets/jeu/divers/home_lv3.gif';
+export { default as home4 } from '../assets/jeu/divers/home_lv4.gif';
+export { default as home5 } from '../assets/jeu/divers/home_lv5.gif';
+export { default as home6 } from '../assets/jeu/divers/home_lv6.gif';
+export { default as home7 } from '../assets/jeu/divers/home_lv7.gif';
+export { default as home8 } from '../assets/jeu/divers/home_lv8.gif';
+export { default as muraille } from '../assets/jeu/divers/small_wallimprove.gif';
+export { default as barbeles } from '../assets/jeu/divers/small_barbed.gif';
+export { default as rasoir } from '../assets/jeu/divers/small_grater.gif';
+export { default as tour } from '../assets/jeu/divers/item_tagger.gif';
+export { default as veille } from '../assets/jeu/divers/small_watchmen.gif';

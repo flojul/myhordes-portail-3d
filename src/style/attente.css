@@ -1,0 +1,22 @@
+/* Écran de chargement : le décor du vrai site (zombies, pancarte, page brune), lisible avant tout le reste */
+@font-face { font-family: Nunito; font-weight: 400; src: url(../../assets/jeu/divers/nunito-v24-latin-ext_latin-regular.woff2) format("woff2"); }
+@font-face { font-family: Nunito; font-weight: 700; src: url(../../assets/jeu/divers/nunito-v24-latin-ext_latin-700.woff2) format("woff2"); }
+html { font-size: 10px; background: #0b0706; } body { margin: 0; }
+#attente { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden auto; background: #0b0706; color: #f0d79e; font: 1.5rem/1.4 Nunito, "Century Gothic", Arial, sans-serif; transition: opacity .9s; }
+#attente.fini { opacity: 0; pointer-events: none; }
+#attente::before, #attente::after { content: ""; position: fixed; top: 0; bottom: 0; width: 50%; background: url(../../assets/jeu/build/images/assets/img/background/bg_colored.c1dc5792..jpg) no-repeat; background-size: auto max(100%, 815px); }
+#attente::before { left: 0; background-position: 12% 0; -webkit-mask: linear-gradient(90deg, #000 70%, transparent); mask: linear-gradient(90deg, #000 70%, transparent); } #attente::after { right: 0; background-position: 90% 0; -webkit-mask: linear-gradient(270deg, #000 70%, transparent); mask: linear-gradient(270deg, #000 70%, transparent); }
+#attente .page { position: relative; z-index: 1; width: min(720px, 100vw); margin: 20px 0; box-shadow: 0 0 20px #000; }
+#attente .tete { aspect-ratio: 950 / 305; margin-bottom: -10%; background: url(../../assets/jeu/build/images/assets/img/background/bg_content_header_fr.2e248264..jpg) 0 0 / 100% auto no-repeat; }
+#attente .fond { padding: 0 8% 22px; background: url(../../assets/jeu/build/images/assets/img/background/bg_content.c1ce3219..jpg) 0 0 / 100% auto repeat-y; position: relative; }
+#attente .bas { aspect-ratio: 950 / 15; background: url(../../assets/jeu/build/images/assets/img/background/bg_content_footer.dba2a671..gif) 0 0 / 100% 100% no-repeat; }
+#attente .roue { width: 100px; height: 24px; margin: 0 auto 20px; transform: scale(1.25); filter: drop-shadow(2px 4px 6px black); background: url(../../assets/jeu/build/images/assets/img/anims/loading.fr.2a7f9045..gif) no-repeat; image-rendering: pixelated; }
+#attente .jauge { height: 16px; padding: 2px; background: #3e2417; border: 1px solid #000; box-shadow: 0 0 0 1px #be9766, inset 0 2px 4px rgba(0, 0, 0, .6); }
+#attente .jauge i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: 0 0; background: linear-gradient(180deg, #f9e888, #f2c94d 20%, #c98f22); transition: transform .35s ease-out; }
+#attente p { margin: 0; } #attente .etape { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 16px; } #attente .etape b { color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#attente .astuce { padding: 9px 12px; min-height: 6.4rem; box-sizing: border-box; background: #5c2b20; border: 1px solid #efdba8; font-size: 1.35rem; } #attente .astuce b { display: block; color: #ddab76; font-variant: small-caps; font-size: 1.45rem; }
+#attente .note { margin-top: 10px; font-size: 1.15rem; text-align: center; color: #f0d79e; }
+#attente.rate .roue { visibility: hidden; } #attente.rate .jauge i { background: #a5381b; } #attente.rate .etape { color: #fff; } #attente.rate .etape b { display: none; }
+#attente button { font: 700 1.4rem Nunito, sans-serif; color: #f0d79e; background: #a5381b; border: 1px solid #000; box-shadow: 0 0 0 1px #be9766; padding: 4px 16px; cursor: pointer; }
+@media (max-width: 600px) { #attente::before { width: 100%; background-position: 13% 0; -webkit-mask: none; mask: none; } #attente::after { content: none; } #attente { font-size: 1.4rem; } #attente .tete { aspect-ratio: auto; height: 142px; margin: 0; background-size: auto 305px; } #attente .fond { padding: 22px 26px 14px; background-size: auto; } #attente .astuce { min-height: 8.6rem; } }
+@media (prefers-reduced-motion: reduce) { #attente, #attente .jauge i { transition: none; } }

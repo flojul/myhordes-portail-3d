@@ -1,0 +1,4 @@
+export * from './icones.js';
+export { default as j_basic } from '../assets/jeu/divers/m_basic.gif'; export { default as j_collec } from '../assets/jeu/divers/m_dig.gif'; export { default as j_guardian } from '../assets/jeu/divers/m_shield.gif'; export { default as j_hunter } from '../assets/jeu/divers/m_vest.gif';
+export { default as j_tamer } from '../assets/jeu/divers/m_tamer.gif'; export { default as j_tech } from '../assets/jeu/divers/m_tech.gif'; export { default as j_shaman } from '../assets/jeu/divers/m_shaman.gif'; export { default as j_survivalist } from '../assets/jeu/divers/m_book.gif';
+export { default as mort } from '../assets/jeu/divers/m_death.gif'; export { default as enligne } from '../assets/jeu/divers/player_online.gif'; export { default as horsligne } from '../assets/jeu/divers/player_offline.gif'; export { default as zombie } from '../assets/jeu/divers/small_zombie.gif'; export { default as defense } from '../assets/jeu/divers/defense.gif';

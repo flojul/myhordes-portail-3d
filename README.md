@@ -1,0 +1,62 @@
+# MyHordes en 3D (démo non officielle)
+
+Une ville [MyHordes](https://myhordes.eu) à visiter en 3D dans le navigateur, avec les pages du jeu posées par-dessus.
+
+**[Ouvrir la démo](https://flojul.github.io/myhordes-portail-3d/)** : rien à installer. Le premier chargement est lourd (plusieurs dizaines de Mo), mieux vaut être en Wi-Fi et sur ordinateur.
+
+![La gazette ouverte au-dessus de la ville](docs/gazette.jpg)
+
+## Ce que c'est, et ce que ce n'est pas
+
+- C'est une **démo**. La ville de Fort-Gamelle, ses habitants, son forum et ses messages sont inventés.
+- Elle **ne se connecte pas** à MyHordes : pas de compte, pas de mot de passe, aucune donnée envoyée. On ne peut pas encore y jouer ses vraies parties.
+- C'est un projet de fan. Il n'est ni fait ni approuvé par l'équipe de MyHordes ou par Motion Twin.
+
+## Ce qu'on peut faire
+
+- Tourner autour de la ville, cliquer une maison, le puits, la banque ou un chantier pour ouvrir sa page.
+- Lire la gazette, le registre et le forum, prendre son eau, participer à un chantier, fabriquer à l'atelier.
+- Sortir par la Grande Porte, se déplacer dans l'Outre-Monde, fouiller, entrer dans un hôpital abandonné.
+- Passer la nuit et découvrir la gazette du lendemain.
+
+![L'écran de chargement](docs/chargement.jpg)
+
+## Donner son avis
+
+Ouvrez un [ticket](https://github.com/flojul/myhordes-portail-3d/issues) : ce qui plaît, ce qui gêne, ce qui rame (avec votre navigateur et votre appareil).
+
+## Pour les développeurs
+
+Il faut [Node.js](https://nodejs.org) 24.
+
+```sh
+npm ci
+npm run build   # écrit site/ et portail-hors-ligne.html (un seul fichier, à ouvrir sans serveur)
+npm start       # http://127.0.0.1:8940
+```
+
+| Dossier | Contenu |
+|---|---|
+| `src/scene.js` | la ville, l'Outre-Monde, la caméra |
+| `src/pages.js`, `src/ui.js` | les pages du jeu et leurs éléments |
+| `src/jeu.js`, `src/donnees.js` | les règles simplifiées et la ville inventée |
+| `src/attente.js`, `src/chargeur.js` | l'écran de chargement et le téléchargement |
+| `assets/` | modèles, matières, personnages et images du jeu |
+
+`npm run css` refait `src/style/origine.css` à partir d'une copie de MyHordes déjà construite (variable `MYHORDES`).
+
+Chaque envoi sur `main` remet la démo en ligne.
+
+## Licences et crédits
+
+| Élément | Origine | Licence |
+|---|---|---|
+| Code de ce dépôt, et feuille de style reprise du jeu | ce projet, [MyHordes](https://gitlab.com/eternaltwin/myhordes/myhordes) | [AGPL-3.0-or-later](LICENSE) |
+| Images et textes du jeu (`assets/jeu`, `src/jeu.json`) | MyHordes, d'après *Hordes* de Motion Twin | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr) |
+| Personnages et leurs animations | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), convertis et allégés | [MIT](LICENCES/MIT-Microsoft-Rocketbox.txt) |
+| Marche des zombies | [100STYLE](https://www.ianxmason.com/100style/), Ian Mason, adaptée aux personnages | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr) |
+| Matières et quelques objets | [Poly Haven](https://polyhaven.com) | CC0 |
+| Moteur 3D | [three.js](https://threejs.org) | [MIT](LICENCES/MIT-three.js.txt) |
+| Polices Nunito et Courier Prime | Google Fonts | [SIL OFL 1.1](https://openfontlicense.org) |
+
+À cause des images du jeu, l'ensemble ne peut pas être utilisé à des fins commerciales.

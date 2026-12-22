@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr" class="lang-base-fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="description" content="Démo non officielle : une ville MyHordes en 3D, avec une ville et des habitants inventés.">
+<meta name="robots" content="noindex">
+<title>MyHordes en 3D, démo non officielle</title>
+<style>/*ATTENTE*/</style>
+<!--STYLE-->
+</head>
+<body class="online_body icon-zoom-1-00 forum-font-normal" data-theme-name="none" data-theme-daytime="day" data-theme-primary-modifier="small" data-theme-secondary-modifier="none" data-theme-container="1">
+<canvas id="scene" aria-label="Vue 3D de la ville. Le menu en haut à gauche donne accès aux mêmes pages au clavier."></canvas>
+<div id="etiquettes"></div>
+<header id="bandeau" aria-label="Bandeau du jeu"></header>
+<aside id="tiroir" class="cadre" aria-label="Menu de la ville"><div id="menu"></div></aside>
+<aside id="volet" class="cadre"><button id="fermer" aria-label="Fermer">×</button><div id="corps"></div></aside>
+<div id="objet" role="dialog" aria-label="Actions de l’objet"></div>
+<div id="dit" role="status"></div>
+<div id="confirme" role="alertdialog" aria-modal="true" aria-label="Confirmation"></div>
+<div id="bulle"></div>
+<span id="heure-txt" hidden></span><span id="ips" hidden></span>
+<div id="attente" role="status" aria-live="off">
+<div class="page"><div class="tete" role="img" aria-label="Citoyen, hors de la ville, prudence ! Hordes"></div><div class="fond">
+<div class="roue" role="img" aria-label="Chargement, veuillez patienter"></div>
+<div class="jauge" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+<p class="etape"><span>Ouverture de la ville</span><b>0 %</b></p>
+<div class="astuce"><b>Le saviez-vous ?</b><span></span></div>
+<p class="note">Démo non officielle, faite par un fan. La ville et ses habitants sont inventés.</p>
+</div><div class="bas"></div></div></div>
+<script>/*ATTENTE-JS*/</script>
+<!--SCRIPT-->
+</body>
+</html>
