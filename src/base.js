@@ -95,6 +95,7 @@ export async function matieres() {
     };
   }));
   mats.peau = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
+  mats.eclat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });      // feu, eau vive, arcs : leur propre couleur, jour et nuit
   mats.noir = new THREE.MeshStandardMaterial({ color: '#0a0806', roughness: 1 });
   // la couleur d'instance allume ou éteint chaque maison
   mats.lueur = new THREE.MeshStandardMaterial({ color: '#3a2a18', emissive: '#ffa347', roughness: .3 });
@@ -162,7 +163,7 @@ export function parties(racine, matiere) {
     g.applyMatrix4(o.matrixWorld); s.push({ g, m: matiere ? mats[o.material.name] : o.material, n: o.material.name });
   }); return s;
 }
-export function pose(nom, change) { const o = new THREE.Group(); for (const { g, m } of pieces[nom]) { const k = new THREE.Mesh(g, change ? change(m) : m); k.castShadow = m !== mats.noir; k.receiveShadow = true; o.add(k); } return o; }
+export function pose(nom, change) { const o = new THREE.Group(); for (const { g, m } of pieces[nom]) { const k = new THREE.Mesh(g, change ? change(m) : m); k.castShadow = m !== mats.noir && m !== mats.eclat; k.receiveShadow = true; o.add(k); } return o; }
 const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
 export function serie(nom, places, { ombre = true, lueurs } = {}) {
   const o = new THREE.Group();

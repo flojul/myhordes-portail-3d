@@ -69,7 +69,7 @@ export const METIERS = {
   tech: { nom: ['Technicien', 'Technicienne'], porte: [['ceinture_outils', 'taille']], geste: ['work_table'], dit: 'bricole à son établi', teinte: '#a8bcd0' },
   survivalist: { nom: ['Ermite', 'Ermite'], porte: [['gros_sac', 'dos']], outil: [['m_livre', 'maing', 'umbrella_idle_01']], geste: ['umbrella_idle_01'], dit: 'relit son manuel de survie', teinte: '#c8c098' },
 };
-const ALBEDO = { bois: [.42, .3, .19], boisf: [.3, .22, .16], tole: [.42, .43, .43], rouille: [.36, .15, .08], peint: [.62, .5, .44], brique: [.4, .2, .14], beton: [.62, .58, .5], toile: [.62, .58, .5], peau: [.9, .88, .84], noir: [.02, .02, .02], lueur: [2.2, 1.35, .5] };
+const ALBEDO = { bois: [.42, .3, .19], boisf: [.3, .22, .16], tole: [.42, .43, .43], rouille: [.36, .15, .08], peint: [.62, .5, .44], brique: [.4, .2, .14], beton: [.62, .58, .5], toile: [.62, .58, .5], peau: [.9, .88, .84], noir: [.02, .02, .02], lueur: [2.2, 1.35, .5], eclat: [1, 1, 1] };
 const lit = THREE.DataUtils.fromHalfFloat, borne = (v, a, b) => Math.max(a, Math.min(b, v)); function os0(c, clip, b) { const o = (c.clips[clip].l * NO + b) * 12, m = []; for (let i = 0; i < 12; i++) m.push(lit(c.T[o + i])); return m; }
 export const ROLES = { shaman: ['Chaman', 'Chamane', 'Chaman'], guide: ['Guide de l’Outre-Monde', 'Guide de l’Outre-Monde'], cata: ['Responsable de la Catapulte', 'Responsable de la Catapulte'] };
 export function habille(nom, metier = null, mode = 'porte', role = '') {
