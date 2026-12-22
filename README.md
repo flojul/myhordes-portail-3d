@@ -16,7 +16,7 @@ Une ville [MyHordes](https://myhordes.eu) à visiter en 3D dans le navigateur, a
 
 - Tourner autour de la ville, cliquer une maison, le puits, la banque ou un chantier pour ouvrir sa page.
 - Lire la gazette, le registre et le forum, prendre son eau, participer à un chantier, fabriquer à l'atelier.
-- Sortir par la Grande Porte, se déplacer dans l'Outre-Monde, fouiller, entrer dans un hôpital abandonné.
+- Sortir par la Grande Porte, se déplacer dans l'Outre-Monde, fouiller, explorer un hôpital, un hôtel et un bunker abandonnés.
 - Passer la nuit et découvrir la gazette du lendemain.
 
 ![L'écran de chargement](docs/chargement.jpg)

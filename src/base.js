@@ -105,7 +105,10 @@ const BRUIT3 = `float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p
 
 /* ---------- Sol ---------- */
 export const RUES = [22.4, 31.1, 40.2], PLACE = 13;
-export const sol = (x, z) => { const d = Math.max(norme(x, z) - R - 7, 0); return bruit(x * .5, z * .5) * .1 + bruit(x * .13 + 5, z * .13) * .22 - .2 + lisse(0, 55, d) * dunes(x, z) * 1.7; };
+const relief = (x, z) => { const d = Math.max(norme(x, z) - R - 7, 0); return bruit(x * .5, z * .5) * .1 + bruit(x * .13 + 5, z * .13) * .22 - .2 + lisse(0, 55, d) * dunes(x, z) * 1.7; };
+const plats = [];                                        // terrain aplani sous les ruines qu'on visite
+export const aplanir = (x, z, dx, dz) => plats.push([x, z, dx, dz, relief(x, z)]);
+export const sol = (x, z) => { let h = relief(x, z); for (const [a, b, dx, dz, y] of plats) { const u = Math.max(0, Math.abs(x - a) - dx), v = Math.max(0, Math.abs(z - b) - dz); if (u < 16 && v < 16) h += (y - h) * (1 - lisse(0, 16, Math.hypot(u, v))); } return h; };
 export function boue(x, z) {
   const r = norme(x, z), g = (v, l) => Math.exp(-((v / l) ** 2)); let m = 0;
   if (r < R) { m = .26 + .8 * g(Math.max(0, r - PLACE + 2), 2.4) * .85; for (const q of RUES) m = Math.max(m, .95 * g(r - q, 1.9)); m = Math.max(m, .95 * g(x, 2.3), .8 * g(z, 2.1)); }
