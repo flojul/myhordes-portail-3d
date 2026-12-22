@@ -13,7 +13,7 @@ import * as T from './textures.js';
 export const $ = (s) => document.querySelector(s);
 export const el = (n, c = '', t = '') => { const e = document.createElement(n); if (c) e.className = c; if (t !== '') e.textContent = t; return e; };
 export const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const R = 50, CASE = 132;                      // rempart (demi-côté) et côté d'une case du jeu
+export const R = 43, CASE = 132;                      // rempart (demi-côté) et côté d'une case du jeu
 // Plan de la ville : rond sur la place, presque carré au rempart
 export const expo = (r) => 2.2 + 3 * Math.min(1, r / R) ** 1.3;
 export const polaire = (r, a) => { const n = expo(r), s = Math.sin(a), c = Math.cos(a), k = r / (Math.abs(s) ** n + Math.abs(c) ** n) ** (1 / n); return [s * k, c * k]; };
@@ -104,14 +104,14 @@ const BRUIT3 = `float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p
   float b3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
 /* ---------- Sol ---------- */
-export const RUES = [22.4, 31.1, 40.2], PLACE = 13;
+export const RUES = [19.6, 26.8, 33.9], PLACE = 11.2;      // rues étroites : la ville est petite et son rempart ne bouge jamais
 const relief = (x, z) => { const d = Math.max(norme(x, z) - R - 7, 0); return bruit(x * .5, z * .5) * .1 + bruit(x * .13 + 5, z * .13) * .22 - .2 + lisse(0, 55, d) * dunes(x, z) * 1.7; };
 const plats = [];                                        // terrain aplani sous les ruines qu'on visite
 export const aplanir = (x, z, dx, dz) => plats.push([x, z, dx, dz, relief(x, z)]);
 export const sol = (x, z) => { let h = relief(x, z); for (const [a, b, dx, dz, y] of plats) { const u = Math.max(0, Math.abs(x - a) - dx), v = Math.max(0, Math.abs(z - b) - dz); if (u < 16 && v < 16) h += (y - h) * (1 - lisse(0, 16, Math.hypot(u, v))); } return h; };
 export function boue(x, z) {
   const r = norme(x, z), g = (v, l) => Math.exp(-((v / l) ** 2)); let m = 0;
-  if (r < R) { m = .26 + .8 * g(Math.max(0, r - PLACE + 2), 2.4) * .85; for (const q of RUES) m = Math.max(m, .95 * g(r - q, 1.9)); m = Math.max(m, .95 * g(x, 2.3), .8 * g(z, 2.1)); }
+  if (r < R) { m = .26 + .8 * g(Math.max(0, r - PLACE + 2), 2.4) * .85; for (const q of RUES) m = Math.max(m, .95 * g(r - q, 1.5)); m = Math.max(m, .95 * g(x, 2.3), .8 * g(z, 2.1)); }
   else m = Math.max(.75 * g(r - R - 2.5, 3.5), z > 0 ? .9 * g(x + Math.sin(z * .07) * 3, 2.6) * (1 - lisse(60, 130, z)) : 0);
   return Math.min(1, m);
 }
