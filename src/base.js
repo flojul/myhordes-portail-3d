@@ -118,6 +118,7 @@ export function boue(x, z) {
 }
 export async function terrain() {
   const [sd, sn, bd, bn] = await Promise.all([charge(T.sable_d, true), charge(T.sable_n), charge(T.boue_d, true), charge(T.boue_n)]);
+  mats.sable = new THREE.MeshStandardMaterial({ map: sd, normalMap: sn, vertexColors: true, roughness: .96 });
   const g = new THREE.PlaneGeometry(2, 2, 440, 440).rotateX(-Math.PI / 2), p = g.attributes.position, m = new Float32Array(p.count), uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const s = (v) => Math.sign(v) * Math.abs(v) ** 2.5 * 940, x = s(p.getX(i)), z = s(p.getZ(i)); p.setXYZ(i, x, sol(x, z), z); m[i] = boue(x, z); uv.setXY(i, x / 5, z / 5); }
   g.setAttribute('boue', new THREE.BufferAttribute(m, 1)); g.computeVertexNormals();
