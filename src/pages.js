@@ -15,7 +15,7 @@ export function ouvre(nom, arg, reste) {
   if (av && neuve) av.sc = corps.scrollTop; page = { nom, arg, sc: 0, av: av && av.nom === nom ? av.av : av && FILLES.has(nom) ? av : null }; cacheBulle();
   corps.replaceChildren(...[f.n].flat(3).filter(Boolean)); v.className = 'cadre la ' + (f.l || '') + ' p-' + nom; corps.scrollTop = reste && (!neuve || reste === 'retour') ? h : 0; if (a && reste) $(`#corps [data-cle="${CSS.escape(a)}"]`)?.focus({ preventScroll: true });
   if (neuve || reste === 'retour') corps.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: av ? 280 : 420, delay: av ? 0 : 90, fill: 'backwards', easing: 'cubic-bezier(.2, .8, .2, 1)' });
-  if (!reste || reste === 'retour') { S.va?.(f.va || nom, f.arg ?? arg); if (nom !== 'case') plie(false); } tiroir(); f.apres?.(); S.panneau?.();
+  if (!reste) { S.va?.(f.va || nom, f.arg ?? arg); if (nom !== 'case') plie(false); } tiroir(); f.apres?.(); S.panneau?.();
 }
 export const encore = () => page && ouvre(page.nom, page.arg, true);
 export function ferme() { cacheBulle(); if (!page) return; const av = page; page = null; demande = null; repond = null; $('#volet').classList.remove('la'); tiroir(); S.panneau?.(); S.fermee?.(av); }
@@ -251,10 +251,8 @@ P.chantiers = (a = {}, reste) => {
     div('vue-ch', filtre2), onglets([['tout', 'Tout'], ...M.BRANCHES.map((x) => [x, CSSB(x)])], b, (k) => { demande = null; ouvre('chantiers', { b: k }, true); if (k === 'tout') S.va('apercu'); else S.va('branche', k); }, 'buildings-tabs'),
     B.map((x) => div('buildings type_' + typeB(x), div('row-flex wrap stretch buildings_header', div('type_indicator'), div('stretch buildings_header_image')), CH.filter((k) => k.b === x && M.ouvert(k)).map(li))),
     aide('Les chantiers marqués par le symbole « ', img('g_small_warning', '(!)'), ' » sont temporaires : ils seront ', ['détruits à minuit'], ', juste ', ['APRÈS'], ' l’attaque. Pour en bénéficier à nouveau, il faudra les reconstruire le lendemain.'), registre('Constructions', 'chantier'),
-    essai(actions(bouton('Tout construire (les 160 chantiers)', () => toutConstruire(true), { cle: 'tout' }), bouton('Revenir à la ville de départ', () => toutConstruire(false), { cle: 'depart' }), a.k && !fini(a.k) ? bouton(`Finir : ${a.k.n}`, () => mets(a.k, a.k.pa), { cle: 'finir' }) : null))], va: a.k ? 'chantier' : b === 'tout' ? 'apercu' : 'branche', arg: a.k || b, apres: a.k && !reste ? arrive('#ch' + a.k.no) : null };
+    essai(actions(bouton(M.TOUT ? 'Revenir à la ville de départ' : 'Voir la ville avec les 160 chantiers', () => { location.search = M.TOUT ? '' : '?tout'; }, { cle: 'tout' }), a.k && !fini(a.k) ? bouton(`Finir : ${a.k.n}`, () => mets(a.k, a.k.pa), { cle: 'finir' }) : null))], va: a.k ? 'chantier' : b === 'tout' ? 'apercu' : 'branche', arg: a.k || b, apres: a.k && !reste ? arrive('#ch' + a.k.no) : null };
 };
-const depart = CH.map((k) => [k.fait, k.connu]);
-function toutConstruire(oui) { CH.forEach((k, i) => { const av = k.fait; k.fait = oui ? k.pa : depart[i][0]; k.connu = oui || depart[i][1]; if (av !== k.fait) S.chantier(k, av, true); }); S.chantiers?.(); demande = null; fait(oui ? 'Tous les chantiers sont construits.' : 'La ville a retrouvé ses chantiers de départ.'); }
 P.evolutions = () => { const L = M.evolutifs().sort((a, b) => b.votes - a.votes), tot = Math.max(1, L.reduce((t, k) => t + k.votes, 0)), mien = L.find((k) => k.no === J.voteEvo); return { l: 'gros', n: [div('row', div('cell rw-12 town-banner town-banner-upgrades')),
   aide('Une fois par jour, certains chantiers peuvent être améliorés gratuitement (sans PA, ni ressource) : c’est ce qu’on appelle l’', ['évolution du jour'], '. Chaque amélioration apporte des avantages divers (défense, eau, capacités spéciales…). ', ['À vous de choisir l’évolution du jour en votant pour celle qui vous semble la plus adaptée.']),
   mien ? div('note', 'Vous avez voté pour le projet : ', val(mien.n)) : null, tete('Évolutions du jour disponibles'),
