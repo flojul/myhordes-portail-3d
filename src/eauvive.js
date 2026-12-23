@@ -5,23 +5,27 @@ const FEUX = 24, temps = { value: 0 }, jour = { value: new THREE.Color() }, vive
 const feux = { value: Array.from({ length: FEUX }, () => new THREE.Vector3(0, -999, 0)) }, flamme = { value: 0 }, LUM = { t: temps, jour, astre, lueur, ciel, zenith, feux, flamme };
 const BRUIT = `float al(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float br(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(al(i),al(i+vec2(1.,0.)),f.x),mix(al(i+vec2(0.,1.)),al(i+vec2(1.,1.)),f.x),f.y); }`, CHUTES = 12;
-const REFLET = `uniform float t,flamme; uniform vec3 jour,astre,lueur,ciel,zenith,feux[${FEUX}];
+const PRES = 8, reflets = (F) => `uniform float t,flamme; uniform vec3 jour,astre,lueur,ciel,zenith,feux[${F}]; vec3 chaud;      // chaud : ce que les feux proches versent sur l'eau
 vec3 reflet(vec3 n,vec3 v){ vec3 r=reflect(-v,n); return mix(ciel,zenith,smoothstep(0.,.65,r.y)); }
-vec3 eclats(vec3 w,vec3 n,vec3 v,float fin){ vec3 r=reflect(-v,n), c=lueur*pow(max(0.,dot(r,astre)),fin)*2.; if(flamme>0.) for(int i=0;i<${FEUX};i++){ vec3 l=feux[i]-w; float d=dot(l,l); if(d<900.) c+=vec3(1.,.42,.1)*flamme*pow(max(0.,dot(r,l*inversesqrt(d))),36.)*34./(12.+d); } return c; }`;
+vec3 eclats(vec3 w,vec3 n,vec3 v,float fin){ chaud=vec3(0.); vec3 r=reflect(-v,n), c=lueur*pow(max(0.,dot(r,astre)),fin)*2.; if(flamme>0.) for(int i=0;i<${F};i++){ vec3 l=feux[i]-w; float d=dot(l,l); if(d<900.){ chaud+=vec3(1.,.5,.2)*flamme*max(0.,l.y*inversesqrt(d))*6.5/(3.+d); c+=vec3(1.,.42,.1)*flamme*pow(max(0.,dot(r,l*inversesqrt(d))),36.)*34./(12.+d); } } return c; }`, REFLET = reflets(FEUX), REFLET8 = reflets(PRES);
+// Une eau dormante de la ville ne regarde que les huit feux les plus proches d'elle, tous feux confondus ; les douves gardent les torches du rempart
+const DORMANTES = new Set(), P0 = new THREE.Vector3(), siens = () => ({ value: Array.from({ length: PRES }, () => new THREE.Vector3(0, -999, 0)) });
+const dormante = (o) => { DORMANTES.add(o); return o; };
+function feuxProches(L) { for (const o of DORMANTES) { let q = o; while (q.parent) q = q.parent; if (!q.isScene) { DORMANTES.delete(o); continue; } o.getWorldPosition(P0); const d = ([x, y, z]) => (x - P0.x) ** 2 + (y - P0.y) ** 2 + (z - P0.z) ** 2, k = L.slice().sort((a, b) => d(a) - d(b)); o.material.uniforms.feux.value.forEach((q, i) => (k[i] ? q.set(...k[i]) : q.set(0, -999, 0))); } }
 // Bassin rond : r rayon, chutes [[x, z]] en coordonnées du bassin
 export function bassin(r, { chutes = [], fond = '#0d4a5c', clair = '#3f9fae' } = {}) {
   const c = Array.from({ length: CHUTES }, (_, i) => new THREE.Vector2(...(chutes[i] || [99, 99])));
-  const m = new THREE.ShaderMaterial({ uniforms: { ...LUM, r: { value: r }, chutes: { value: c }, fond: { value: new THREE.Color(fond) }, clair: { value: new THREE.Color(clair) } },
+  const m = new THREE.ShaderMaterial({ uniforms: { ...LUM, feux: siens(), r: { value: r }, chutes: { value: c }, fond: { value: new THREE.Color(fond) }, clair: { value: new THREE.Color(clair) } },
     vertexShader: 'varying vec2 p; varying vec3 w; void main(){ p=vec2(position.x,-position.y); vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
-    fragmentShader: `uniform float r; uniform vec3 fond,clair; uniform vec2 chutes[${CHUTES}]; varying vec2 p; varying vec3 w; ${REFLET} ${BRUIT}
+    fragmentShader: `uniform float r; uniform vec3 fond,clair; uniform vec2 chutes[${CHUTES}]; varying vec2 p; varying vec3 w; ${REFLET8} ${BRUIT}
       float h(vec2 q){ float s=(br(q*3.+vec2(t*.5,t*.3))+br(q*6.3-vec2(t*.6,-t*.45))*.5)*.05; for(int i=0;i<${CHUTES};i++){ float d=distance(q,chutes[i]); if(d<2.) s+=sin(d*34.-t*9.)*exp(-d*4.2)*.03; } return s; }
       float maille(vec2 q){ q*=4.; float a=1.; for(int i=0;i<3;i++){ q+=vec2(sin(q.y*1.3+t*.8),cos(q.x*1.1-t*.7))*.6; a=min(a,abs(sin(q.x)*sin(q.y+float(i)))); } return pow(1.-a,9.); }
       void main(){ float e=.012; float k=h(p); vec3 n=normalize(vec3(-(h(p+vec2(e,0.))-k)/e*.55,1.,-(h(p+vec2(0.,e))-k)/e*.55)), v=normalize(cameraPosition-w);
-        float bord=smoothstep(r,r*.55,length(p)), fr=.04+.96*pow(1.-max(0.,dot(n,v)),4.); vec3 c=mix(clair,fond,bord*.8+.1); c+=clair*maille(p+n.xz*.3)*.4*(1.-bord*.5); c=mix(c,vec3(dot(c,vec3(.3,.5,.2))),.3)*jour;
-        c=mix(c,reflet(n,v),clamp(fr*.8,0.,1.)); c+=eclats(w,n,v,140.);
+        float bord=smoothstep(r,r*.55,length(p)), fr=.04+.96*pow(1.-max(0.,dot(n,v)),4.); vec3 c=mix(clair,fond,bord*.8+.1); c+=clair*maille(p+n.xz*.3)*.4*(1.-bord*.5); c=mix(c,vec3(dot(c,vec3(.3,.5,.2))),.3); vec3 e8=eclats(w,n,v,140.); c*=jour+chaud;
+        c=mix(c,reflet(n,v),clamp(fr*.8,0.,1.)); c+=e8;
         float ec=0.; for(int i=0;i<${CHUTES};i++){ float d=distance(p,chutes[i]); ec=max(ec,smoothstep(.24,.03,d+br(p*17.+t*2.5)*.13)); } ec=max(ec,smoothstep(r-.09,r,length(p)+br(p*9.-t*.6)*.07)*.35);
-        c=mix(c,vec3(.86,.9,.92)*jour,ec*.8); gl_FragColor=vec4(c,1.); }` });
-  const o = new THREE.Mesh(new THREE.CircleGeometry(r, 48), m); o.rotation.x = -Math.PI / 2; return o;
+        c=mix(c,vec3(.86,.9,.92)*(jour+chaud),ec*.8); gl_FragColor=vec4(c,1.); }` });
+  const o = new THREE.Mesh(new THREE.CircleGeometry(r, 48), m); o.rotation.x = -Math.PI / 2; return dormante(o);
 }
 // Jets : [x0, y0, z0, x1, y1, z1, élan vers le haut, grosseur]
 const eauJet = (teinte) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: temps, jour: vive, lueur, astre, teinte }, vertexShader: 'attribute vec3 q; varying vec3 u,n,v; void main(){ u=q; vec4 m=modelMatrix*vec4(position,1.); n=normalize(mat3(modelMatrix)*normal); v=cameraPosition-m.xyz; gl_Position=projectionMatrix*viewMatrix*m; }',
@@ -55,12 +59,12 @@ export function eauBenite(lent) {
   const o = new THREE.Group(), k = lent ? 3 : 1, P = [], U = [], R = [], G1 = [], G2 = [], I = [], N = 28, de = (i, j) => { const g = GOUTTES.filter((q) => q[0] === i)[j]; return g ? [g[1] - BASSINES[i][0], g[3] - BASSINES[i][2], g[4] * k, g[5]] : [9, 9, 1, 0]; };
   BASSINES.forEach(([x, y, z, r], i) => { const b = P.length / 3; for (let j = 0; j <= N; j++) { const a = j / N * 6.28319, c = j ? Math.cos(a) * r : 0, s = j ? Math.sin(a) * r : 0; P.push(x + c, y, z + s); U.push(c, s); R.push(r); G1.push(...de(i, 0)); G2.push(...de(i, 1)); if (j) I.push(b, b + (j % N) + 1, b + j); } });
   const g = new THREE.BufferGeometry(); for (const [n, L, t] of [['position', P, 3], ['p0', U, 2], ['r0', R, 1], ['g1', G1, 4], ['g2', G2, 4]]) g.setAttribute(n, new THREE.Float32BufferAttribute(L, t)); g.setIndex(I);
-  o.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: LUM, vertexShader: 'attribute vec2 p0; attribute float r0; attribute vec4 g1,g2; varying vec2 p; varying float r; varying vec4 a,b; varying vec3 w; void main(){ p=p0; r=r0; a=g1; b=g2; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
-    fragmentShader: `varying vec2 p; varying float r; varying vec4 a,b; varying vec3 w; ${REFLET} ${BRUIT}
+  o.add(dormante(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...LUM, feux: siens() }, vertexShader: 'attribute vec2 p0; attribute float r0; attribute vec4 g1,g2; varying vec2 p; varying float r; varying vec4 a,b; varying vec3 w; void main(){ p=p0; r=r0; a=g1; b=g2; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
+    fragmentShader: `varying vec2 p; varying float r; varying vec4 a,b; varying vec3 w; ${REFLET8} ${BRUIT}
       float rond(vec2 q,vec4 g){ float s=fract(t/g.z+g.w)*g.z, d=distance(q,g.xy), e=d-.24*s; return (sin(e*95.)*exp(-e*e*900.)*exp(-s*2.1)+.7*exp(-d*d*1400.)*sin(s*22.)*exp(-s*7.))*smoothstep(0.,.04,s); }
       float h(vec2 q){ return (br(q*6.+t*.25)+br(q*13.-t*.3)*.4)*.0035+(rond(q,a)+rond(q,b))*.0042; }
       void main(){ float e=.004, k=h(p); vec3 n=normalize(vec3(-(h(p+vec2(e,0.))-k)/e,1.,-(h(p+vec2(0.,e))-k)/e)), v=normalize(cameraPosition-w); float bord=smoothstep(r,r*.5,length(p));
-        vec3 c=mix(vec3(.085,.08,.055),vec3(.028,.05,.05),bord)*jour; c=mix(c,min(reflet(n,v),vec3(.9)),clamp(.02+.7*pow(1.-max(0.,dot(n,v)),4.),0.,.6)); vec3 g=eclats(w,n,v,90.); c+=g*.07/(1.+g)+vec3(.022,.012,.005)*flamme*(1.2-bord); c+=vec3(.75,.82,.84)*jour*clamp((rond(p,a)+rond(p,b))*.3,0.,.3); gl_FragColor=vec4(c,1.); }` })));
+        vec3 g=eclats(w,n,v,90.), c=mix(vec3(.085,.08,.055),vec3(.028,.05,.05),bord)*(jour+chaud*1.6); c=mix(c,min(reflet(n,v),vec3(.9)),clamp(.02+.7*pow(1.-max(0.,dot(n,v)),4.),0.,.6)); c+=g*.07/(1.+g)+vec3(.022,.012,.005)*flamme*(1.2-bord); c+=vec3(.75,.82,.84)*jour*clamp((rond(p,a)+rond(p,b))*.3,0.,.3); gl_FragColor=vec4(c,1.); }` }))));
   // la goutte gonfle au bec, tombe, et quatre éclats sautent
   const D = [], T = []; GOUTTES.forEach(([i, x, y, z, d, f]) => { for (let j = 0; j < 5; j++) { D.push(x, y, z); T.push(BASSINES[i][1], d * k, f, j); } }); const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(D, 3)); gg.setAttribute('q', new THREE.Float32BufferAttribute(T, 4));
   const m = new THREE.Points(gg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: temps, jour: vive, haut }, vertexShader: `attribute vec4 q; uniform float t,haut; varying float a; void main(){ float s=fract(t/q.y+q.z)*q.y, h=position.y-q.x, f=sqrt(h/4.9), r=q.y-s; vec3 p=position; float d=.013;
@@ -70,7 +74,9 @@ export function eauBenite(lent) {
 }
 export const refleteFeux = (L) => feux.value.forEach((q, i) => (L[i] ? q.set(...L[i]) : q.set(0, -999, 0)));
 const C = new THREE.Color();
-export function animeEau(t, H, { dir, feux: f }, soleil, { haut: h, bas: b }) {
+let vuA = 0;
+export function animeEau(t, H, { dir, feux: f }, soleil, { haut: h, bas: b }, L, vise) {
+  if (f > 0) feuxVus(L, vise); if (f > 0 && Math.abs(t - vuA) > .7) { vuA = t; feuxProches(L); }
   temps.value = t; haut.value = H; astre.value.copy(dir); ciel.value.copy(b.value); zenith.value.copy(h.value); flamme.value = f;
   lueur.value.copy(soleil.color).multiplyScalar(soleil.intensity / 4.2); jour.value.copy(ciel.value).add(zenith.value).multiplyScalar(.3); jour.value.add(C.copy(soleil.color).multiplyScalar(soleil.intensity * dir.y / Math.PI)); const j = jour.value, l = .3 * j.r + .59 * j.g + .11 * j.b; j.lerp(C.setScalar(l), .5); vive.value.copy(j); j.multiplyScalar(Math.min(1, .4 + .75 * l));      // dans le noir, l'eau dormante rend encore moins que le sol, l'eau qui jaillit reste claire
 }
@@ -93,11 +99,15 @@ export const jet = new THREE.ShaderMaterial({ vertexColors: true, transparent: t
       float s=1.-u.y, a=br(vec2(u.x*9.+floor(w.x*3.),s*5.-t*7.)), b=br(vec2(u.x*22.,s*15.-t*17.)), f=abs(dot(normalize(n),v));
       float o=smoothstep(.12,.62,a*.75+b*.45)*(.55+.45*(1.-f)); vec3 c=mix(c0*.85,vec3(.97,1.,1.),clamp(a*.55+b*.5-.1,0.,1.)*.75)*jour; c+=lueur*pow(max(0.,dot(reflect(-astre,normalize(n)),v)),20.)*.5;
       gl_FragColor=vec4(c,clamp(.16+o,0.,.93)); }` });
-export const flot = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, uniforms: LUM,
+// L'eau des modèles (piscine, mares, douves) partage une seule matière : elle reçoit les douze feux les plus proches de l'endroit regardé, qui s'éteignent en douceur en bout de liste
+const VUS = 12, vus = { value: Array.from({ length: VUS }, () => new THREE.Vector4(0, -999, 0, 0)) };
+function feuxVus(L, v) { const d = L.map((q) => [(q[0] - v.x) ** 2 + (q[2] - v.z) ** 2, q]).sort((a, b) => a[0] - b[0]), m = Math.sqrt(d[Math.min(VUS, d.length - 1)]?.[0] ?? 1) || 1; vus.value.forEach((q, i) => { const e = d[i]; if (e) q.set(...e[1], Math.min(1, 4 * (1 - Math.sqrt(e[0]) / m))); else q.set(0, -999, 0, 0); }); }
+export const flot = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, uniforms: { ...LUM, vus },
   vertexShader: `varying vec3 w,n,c0; void main(){ ${POSE} }`,
-  fragmentShader: `varying vec3 w,n,c0; ${REFLET} ${BRUIT}
+  fragmentShader: `uniform vec4 vus[${VUS}]; varying vec3 w,n,c0; ${REFLET} ${BRUIT}
     float h(vec2 q){ return (br(q*2.2+vec2(t*.55,t*.35))+br(q*5.1-vec2(t*.7,-t*.5))*.5+br(q*11.+vec2(-t*.9,t*.8))*.22)*.07; }
     float maille(vec2 q){ q*=2.6; float a=1.; for(int i=0;i<3;i++){ q+=vec2(sin(q.y*1.3+t*.9),cos(q.x*1.1-t*.8))*.6; a=min(a,abs(sin(q.x)*sin(q.y+float(i)))); } return pow(1.-a,8.); }
     void main(){ vec2 p=w.xz; float d=distance(cameraPosition,w), e=.02+d*.0012, k=h(p), g=1./(1.+d*.02); vec3 m=normalize(vec3(-(h(p+vec2(e,0.))-k)/e*.75*g,1.,-(h(p+vec2(0.,e))-k)/e*.75*g)), v=normalize(cameraPosition-w);
-      vec3 e0=mix(c0,vec3(dot(c0,vec3(.3,.5,.2))),.35*clamp((c0.b-c0.r)*8.,0.,1.)), c=e0*mix(.5,1.05,clamp(k*9.,0.,1.)); c+=e0*maille(p+m.xz*.25)*.45*g; c=mix(c,vec3(.8,.84,.82),smoothstep(.74,.92,br(p*3.1+vec2(t*.4,-t*.3))*.7+br(p*13.-t*.5)*.3)*.3*g)*jour;
+      vec3 e0=mix(c0,vec3(dot(c0,vec3(.3,.5,.2))),.35*clamp((c0.b-c0.r)*8.,0.,1.)), c=e0*mix(.5,1.05,clamp(k*9.,0.,1.)); c+=e0*maille(p+m.xz*.25)*.45*g; c=mix(c,vec3(.8,.84,.82),smoothstep(.74,.92,br(p*3.1+vec2(t*.4,-t*.3))*.7+br(p*13.-t*.5)*.3)*.3*g);
+      vec3 feu=vec3(0.); if(flamme>0.) for(int i=0;i<${VUS};i++){ vec3 l=vus[i].xyz-w; float q=dot(l,l); if(q<400.) feu+=vec3(1.,.5,.2)*flamme*vus[i].w*max(0.,l.y*inversesqrt(q))*3.2/(3.+q); } c*=jour+feu;
       float fr=.03+.97*pow(1.-max(0.,dot(m,v)),4.); c=mix(c,reflet(m,v),clamp(fr*.8,0.,.85)); c+=eclats(w,m,v,90.)*(.4+.6*g); gl_FragColor=vec4(c,1.); }` });

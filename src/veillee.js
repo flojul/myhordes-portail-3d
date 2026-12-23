@@ -13,6 +13,17 @@ export function torches(murs) {
 export const feuxTorches = () => (jour.feux < .12 ? [] : TORCHES.map(([x, y, z]) => [x, y + 4.98, z, .15, .35 + .45 * Math.min(1, Math.round(jour.feux * 4) / 4)]));
 export const lumieresTorches = () => TORCHES.map(([x, y, z, ry]) => [x - Math.sin(ry) * .5, y + 5.1, z - Math.cos(ry) * .5]);
 
+/* ---------- Nappes : le sol éclairé sous chaque lampe, sans vraie lumière. Il éclaircit ce qui est déjà dessiné et laisse la place aux vraies lumières proches ---------- */
+const VRAIES = 6, vraies = { value: Array.from({ length: VRAIES }, () => new THREE.Vector4(0, -999, 0, 0)) }, feuN = { value: 0 }; let nappe = null;
+const nappeM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { vraies, feu: feuN, t: temps },
+  vertexShader: `attribute vec3 foyer; uniform vec4 vraies[${VRAIES}]; uniform float t; varying vec3 v; varying float k; void main(){ k=1.; for(int i=0;i<${VRAIES};i++) if(distance(vraies[i].xyz,foyer)<.3) k=1.-vraies[i].w; k*=.93+.07*sin(t*7.+foyer.x*5.+foyer.z*3.); v=foyer-position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+  fragmentShader: 'uniform float feu; varying vec3 v; varying float k; void main(){ float d=length(v.xz), h=clamp(v.y,1.2,4.); gl_FragColor=vec4(vec3(1.,.52,.2)*feu*k*26.*h/pow(h*h+d*d,1.4)*smoothstep(7.,4.,d),1.); }' });
+export function nappes(L) {
+  nappe?.geometry.dispose(); const N = 10, P = [], F = [], I = []; for (const [x, y, z] of L) { if (y - solVu(x, z) > 7) continue; const b = P.length / 3; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const X = x + (i / N * 2 - 1) * 7, Z = z + (j / N * 2 - 1) * 7; P.push(X, solVu(X, Z) + .035, Z); F.push(x, y, z); if (i < N && j < N) { const a = b + j * (N + 1) + i; I.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('foyer', new THREE.Float32BufferAttribute(F, 3)); g.setIndex(I); if (!nappe) { nappe = new THREE.Mesh(g, nappeM); nappe.frustumCulled = false; nappe.renderOrder = -1; nappe.raycast = () => {}; scene.add(nappe); } else nappe.geometry = g;
+}
+export function animeNappes(lampes) { if (!nappe) return; nappe.visible = jour.feux > .02; feuN.value = jour.feux; lampes.forEach((l, i) => vraies.value[i].set(l.position.x, l.position.y, l.position.z, l.userData.but ? l.userData.k : 0)); }
+
 /* ---------- Fenêtres : chaque foyer a son souffle ---------- */
 export function vacille() {
   const m = mats.lueur, av = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { av?.(s, r); s.uniforms.tv = temps; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <project_vertex>', `#include <project_vertex>

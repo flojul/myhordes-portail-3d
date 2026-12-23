@@ -85,19 +85,25 @@ export async function matieres() {
   await Promise.all(Object.entries(P).map(async ([k, [f, n, metal = 0]]) => {
     const [map, normalMap, roughnessMap] = await Promise.all([charge(T[k + '_d'], true), charge(T[k + '_n']), charge(T[k + '_r'])]);
     mats[k] = new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, roughnessMap, metalness: metal, side: ['toile', 'tole', 'rouille', 'peint'].includes(k) ? THREE.DoubleSide : THREE.FrontSide });
-    mats[k].color.setScalar(f); if (k === 'beton') mats[k].color.setRGB(1.72, 1.52, 1.34); mats[k].normalScale.setScalar(n);
+    mats[k].color.setScalar(f); if (k === 'beton') mats[k].color.setRGB(1.72, 1.52, 1.34); mats[k].normalScale.setScalar(n); const usure = { tole: .35, rouille: 1, peint: .8 }[k]; if (usure) mats[k].defines.USURE = usure.toFixed(2); else if (k === 'beton') mats[k].defines.GRAIN = '1';
     // grandes taches d'usure à l'échelle du monde : deux murs voisins ne se ressemblent plus
     mats[k].onBeforeCompile = (s) => { s.uniforms.sang = sang;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vM;').replace('#include <project_vertex>', `#include <project_vertex>
-        { vec4 q=vec4(transformed,1.);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vM,vO;').replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 q=vec4(transformed,1.); float e=length(modelMatrix[0].xyz);
         #ifdef USE_INSTANCING
-          q=instanceMatrix*q;
+          q=instanceMatrix*q; e*=length(instanceMatrix[0].xyz);
         #endif
-        vM=(modelMatrix*q).xyz; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vM; uniform float sang; ${BRUIT3} ${SANG}`).replace('#include <map_fragment>', `#include <map_fragment>
+        vM=(modelMatrix*q).xyz; vO=position*e; }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vM,vO; uniform float sang; float usH=0.,usR=0.; ${BRUIT3} ${SANG}`).replace('#include <map_fragment>', `#include <map_fragment>
         { float n=b3(vM*.8)*.6+b3(vM*2.7)*.4; diffuseColor.rgb*=.78+.44*n; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.82),smoothstep(.45,.75,b3(vM*.37+7.))*.6); diffuseColor.rgb=clamp(diffuseColor.rgb,0.,4.); if(sang>0.){ float g=taches(vM,normalize(cross(dFdx(vM),dFdy(vM)))); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.055,.008,.006),vec3(.2,.014,.01),b3(vM*5.)),g); } }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 nG=nonPerturbedNormal; if(!(dot(nG,nG)>.2)) nG=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fl=smoothstep(.06,.4,length(fwidth(vNormalMapUv))); normal=mix(normal,nG,fl); if(!(dot(normal,normal)>.05)) normal=nG; normal=normalize(normal); }`)
+        { vec3 nG=nonPerturbedNormal; if(!(dot(nG,nG)>.2)) nG=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fl=smoothstep(.06,.4,length(fwidth(vNormalMapUv))); normal=mix(normal,nG,fl); if(!(dot(normal,normal)>.05)) normal=nG; normal=normalize(normal);
+        #if defined(USURE)||defined(GRAIN)
+          vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition), r1=cross(dy,normal), r2=cross(normal,dx); float dt=dot(dx,r1); vec3 u=abs(dt)*normal-sign(dt)*(dFdx(usH)*r1+dFdy(usH)*r2); if(dot(u,u)>0.) normal=normalize(u);
+        #endif
+        }`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + USURE)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+usR,.12,1.);')
         .replace('#include <opaque_fragment>', `outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b>=0.)) outgoingLight=diffuseColor.rgb*.3;\n#include <opaque_fragment>`);
     };
   }));
@@ -129,6 +135,27 @@ function terres(bd, bn, sd, sn) {
   mats.terre = fait(bd, bn, [.241, .146, .065], .5, 1.35, .012, 34); mats.sablon = fait(sd, sn, [.395, .307, .133], .62, .8, .009, 62);
   mats.feuille = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: THREE.DoubleSide });      // feuilles et brins : vus des deux côtés
 }
+// Usure fine, dans le repère de la pièce (elle ne glisse pas quand la pièce bouge) : éclats de peinture aux bords nets, coulures, piqûres. S'efface de loin avant de scintiller
+const USURE = `
+        #if defined(USURE)||defined(GRAIN)
+        float px=length(fwidth(vO)), pres=1.-smoothstep(.012,.05,px);
+        #endif
+        #ifdef USURE
+        if(px<.12){ float loin=1.-smoothstep(.05,.12,px), a=b3(vO*3.1+3.), m=b3(vO*11.), f=mix(.5,b3(vO*31.),pres), g=mix(.5,b3(vO*74.),pres), e=a*.4+m*.22+f*.22+g*.16, l=max(.012,px*1.2);
+          #if defined(USE_COLOR)||defined(USE_COLOR_ALPHA)||defined(USE_INSTANCING_COLOR)
+          { // les couleurs peintes fondent d'un sommet à l'autre : on va les lire un peu à côté, au hasard, et le dégradé devient un bord écaillé
+            vec3 X=dFdx(vO), Y=dFdy(vO), D=(smoothstep(.36,.64,vec3(m,b3(vO*9.+17.),b3(vO*10.+41.)))-.5)*.42+(vec3(f,m,a)-.5)*.16; float xx=dot(X,X), xy=dot(X,Y), yy=dot(Y,Y), q=xx*yy-xy*xy, dX=dot(D,X), dY=dot(D,Y);
+            if(q>1e-16){ vec3 V=max(vColor.rgb,vec3(.02)), gX=dFdx(vColor.rgb), gY=dFdy(vColor.rgb), dV=(gX*(dX*yy-dY*xy)+gY*(dY*xx-dX*xy))/q; float raide=sqrt(max(0.,dot(gX,gX)*yy-2.*dot(gX,gY)*xy+dot(gY,gY)*xx)/q); dV*=1.-smoothstep(1.5,4.,raide);      // une ondulation est déjà nette : on n'y touche pas
+            diffuseColor.rgb*=mix(vec3(1.),clamp(V+clamp(dV,-.4*V-.05,.6*V+.05),.015,1.4)/V,loin); } }
+          #endif
+          float ecl=smoothstep(.57,.57+l,e), bord=smoothstep(.545,.57,e)*(1.-ecl), coul=smoothstep(.56,.8,b3(vec3(vO.x*13.,vO.y*1.1,vO.z*13.)))*smoothstep(.35,.6,a), pit=pres*smoothstep(.62,.8,g), lu=dot(diffuseColor.rgb,vec3(.3,.6,.1));
+          vec3 rouil=mix(vec3(.05,.026,.017),vec3(.21,.085,.034),f*.6+m*.4)*(.55+min(lu,1.)*1.2);
+          vec3 c=diffuseColor.rgb*(.84+.32*f); c=mix(c,rouil,ecl*.85); c+=bord*min(lu,.5)*.18; c=mix(c,rouil,coul*.5); c*=1.-pit*.2;
+          diffuseColor.rgb=mix(diffuseColor.rgb,c,loin*USURE); usH=pres*USURE*(-.0012*ecl-.0006*pit+.002*f); usR=loin*USURE*(ecl*.25-(1.-ecl)*.1); }
+        #endif
+        #ifdef GRAIN
+        if(pres>0.){ float f=b3(vO*38.)*.6+b3(vO*90.)*.4; diffuseColor.rgb*=1.+pres*(f-.5)*.36; usH=pres*.004*f; }
+        #endif`;
 // Éclaboussures et coulures : seulement au ras du rempart, côté désert
 const SANG = `float taches(vec3 p,vec3 n){ float v=length(p.xz); if(v<41.||v>66.||p.y>4.6) return 0.; float r=v; for(int i=0;i<2;i++){ float e=2.2+3.*pow(min(1.,r/${R}.),1.3); r=pow(pow(abs(p.x),e)+pow(abs(p.z),e),1./e); } if(r<${R - 1}.4||r>${R + 1}.9||dot(n.xz,p.xz/v)<.25) return 0.;
   float zone=b3(p*.33+4.), k=b3(p*1.5)*.6+b3(p*4.3)*.3+b3(p*13.)*.1, coul=b3(vec3(p.x*5.5,p.y*.45,p.z*5.5))*.7+b3(vec3(p.x*13.,p.y*.9,p.z*13.))*.3, bas=1.-smoothstep(.6,4.2,p.y), s=1.02-sang*(.3+.22*zone+.16*bas);

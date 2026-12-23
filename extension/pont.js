@@ -62,7 +62,7 @@
   function marque() { const p = page(); if (!p || p.hasAttribute('data-portail3d')) return; vuA = Date.now(); const av = H.classList.contains('portail3d-page') && document.querySelector('[data-portail3d]')?.offsetHeight || derniereH; if (av && H.classList.contains('portail3d-page')) tiens(av); document.querySelectorAll('[data-portail3d]').forEach((e) => e.removeAttribute('data-portail3d')); p.setAttribute('data-portail3d', ''); taille.disconnect(); taille.observe(p); }
   function annonce() { clearTimeout(minuteur); minuteur = setTimeout(() => { if (!ouvert || !page()) return; if (charge()) return annonce(); const neuf = page() !== dernier; dernier = page(); dit({ quoi: 'change', chemin: ici(), neuf, corps: copie() }); }, 250); }
   // Un compte à rebours change chaque seconde : ce n'est pas du neuf
-  const veille = new MutationObserver((L) => { marque(); bandeau.pose(); veille.takeRecords(); /* l'encadré posé par le portail n'est pas du neuf */ if (L.some((m) => !(m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest('[x-countdown-to]'))) annonce(); });
+  const veille = new MutationObserver((L) => { if (quitte()) return; marque(); bandeau.pose(); veille.takeRecords(); /* l'encadré posé par le portail n'est pas du neuf */ if (L.some((m) => !(m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest('[x-countdown-to]'))) annonce(); });
   function place(r) { boite = r; if (r && !H.classList.contains('portail3d-page')) { H.classList.add('portail3d-neuf'); setTimeout(() => H.classList.remove('portail3d-neuf'), 400); } if (!r) { clearTimeout(tient); H.style.removeProperty('--p3-min'); } H.classList.toggle('portail3d-page', !!r); if (r) for (const [k, v] of Object.entries({ x: r.x, y: r.y, l: r.l, h: r.h })) H.style.setProperty('--p3-' + k, Math.round(+v || 0) + 'px'); marque(); }
 
   function ouvre() {
@@ -72,6 +72,8 @@
     if (!document.getElementById('portail3d-croix')) { const x = document.createElement('button'); x.id = 'portail3d-croix'; x.type = 'button'; x.textContent = '×'; x.title = 'Fermer le panneau du portail'; x.setAttribute('aria-label', x.title); x.onclick = () => dit({ quoi: 'croix' }); H.append(x); }
     ouvert = true; sorti = false; dit({ quoi: 'ouvert' }); cadre.style.display = 'block'; H.classList.add('portail3d'); place(boite); veille.observe(document.querySelector('#content') || document.body, { childList: true, subtree: true }); montre(); cadre.focus(); if (ferme_a) dit({ quoi: 'rouvre', apres: Date.now() - ferme_a }); dernier = null; annonce();
   }
+  // Mort, sans ville ou déconnecté : le jeu a sa propre page, le portail s'efface de lui-même et oublie la ville quittée
+  const HORS_JEU = /^\/jx\/(soul\/welcomeToNowhere|ghost|public)(\/|$)/, quitte = () => { if (!cadre || !HORS_JEU.test(location.pathname)) return false; if (ouvert) ferme(); sorti = false; ferme_a = 0; boite = null; cadre?.remove(); cadre = null; return true; };
   function ferme() { ouvert = false; ferme_a = Date.now(); veille.disconnect(); bandeau.rend(); fleches.rend(); explore.regle({ oui: false }); if (cadre) cadre.style.display = 'none'; H.classList.remove('portail3d', 'portail3d-page'); document.querySelectorAll('[data-portail3d]').forEach((e) => e.removeAttribute('data-portail3d')); montre(); }
 
   addEventListener('message', async (e) => {
@@ -86,5 +88,5 @@
   // Le bouton reste dans la marge pour ne rien cacher du jeu : couché si elle est large, debout si elle est étroite, au bout de la page s'il n'y en a pas
   const range = () => { const m = (H.clientWidth - 950) / 2, s = b.style; s.position = m < 32 ? 'static' : 'fixed'; s.left = m < 32 ? '' : '4px'; s.bottom = m < 32 ? '' : '10px'; s.width = m < 32 ? '100%' : m < 150 ? '26px' : '140px'; s.padding = m < 32 ? '8px' : m < 150 ? '8px 4px' : '6px 4px'; s.writingMode = m >= 32 && m < 150 ? 'vertical-rl' : 'horizontal-tb'; s.whiteSpace = m >= 150 ? 'normal' : 'nowrap'; };
   // Le jeu change de page sans recharger : le bouton n'est montré qu'en ville, sur une case du désert et dans un bâtiment. Revenu à la page du jeu pendant une exploration, on retrouve la 3D en sortant, ou par le bouton.
-  const montre = () => { range(); explore.lache(); const ville = /^\/jx\/town(\/|$)/.test(location.pathname) || DEHORS.test(ici()); if (sorti && ville && !ouvert && page()) return ouvre(); b.style.display = !ouvert && (ville || explore.ICI()) ? 'inline-block' : 'none'; }; montre(); setInterval(montre, 1000); addEventListener('resize', range);
+  const montre = () => { if (quitte()) return; range(); explore.lache(); const ville = /^\/jx\/town(\/|$)/.test(location.pathname) || DEHORS.test(ici()); if (sorti && ville && !ouvert && page()) return ouvre(); b.style.display = !ouvert && (ville || explore.ICI()) ? 'inline-block' : 'none'; }; montre(); setInterval(montre, 1000); addEventListener('resize', range);
 })();
