@@ -19,11 +19,24 @@
 ## Le bouton n'apparaît pas ?
 Il ne se montre que sur les pages de la ville, sur les cases de l'Outre-Monde et dans les bâtiments que l'on explore. Il est absent si votre citoyen est mort ou sans ville, ou si la gazette du matin n'est pas encore lue. Rechargez aussi la page du jeu après l'installation.
 
-## Installer (Chrome, Edge, Brave)
-1. Ouvrez `chrome://extensions` et activez « Mode développeur ».
-2. Cliquez « Charger l'extension non empaquetée » et choisissez le dossier `extension-prete`.
-3. Rechargez la page du jeu.
+## Installer (Chrome, Edge, Brave, sur ordinateur)
+1. Téléchargez `portail-3d-myhordes-….zip` sur la [page des versions](https://github.com/flojul/myhordes-portail-3d/releases/latest) et décompressez-le dans un endroit où il pourra rester : si le dossier est déplacé ou effacé, l'extension s'arrête.
+2. Ouvrez `chrome://extensions` (`edge://extensions` dans Edge, `brave://extensions` dans Brave) et activez « Mode développeur ».
+3. Cliquez « Charger l'extension non empaquetée » et choisissez le dossier `portail-3d-myhordes`, celui qui contient `manifest.json`.
+4. Rechargez la page du jeu : le bouton « Portail 3D (script non officiel) » apparaît dans la marge de gauche.
 
-Pour l'enlever : bouton « Supprimer » sur la même page.
+**Mettre à jour :** l'extension ne se met pas à jour seule. Remplacez le dossier par celui de la nouvelle version, au même endroit, cliquez ↻ sur la carte de l'extension, puis rechargez la page du jeu.
 
-Construire : `npm ci && npm run extension`. Code AGPL-3.0, images du jeu CC BY-NC-SA 4.0 (voir `LICENCES`).
+**Enlever :** bouton « Supprimer » sur la même page, puis effacez le dossier.
+
+Construire soi-même : `npm ci && npm run extension`, puis choisir le dossier `extension-essai`.
+
+## Licences et crédits
+Script de fan, ni fait ni approuvé par l'équipe de MyHordes ou par Motion Twin. Pas d'usage commercial, à cause des images du jeu. Code source : [github.com/flojul/myhordes-portail-3d](https://github.com/flojul/myhordes-portail-3d).
+
+- Code, et feuille de style reprise de [MyHordes](https://gitlab.com/eternaltwin/myhordes/myhordes) : AGPL-3.0-or-later (`LICENSE`).
+- Images et textes du jeu : MyHordes, d'après *Hordes* de Motion Twin, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr).
+- Personnages et animations : [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), convertis et allégés, MIT.
+- Marche des zombies : [100STYLE](https://www.ianxmason.com/100style/), Ian Mason, adaptée aux personnages, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr).
+- Matières et quelques objets : [Poly Haven](https://polyhaven.com), CC0. Moteur 3D : [three.js](https://threejs.org), MIT.
+- Polices Nunito, Courier Prime, Rye et Silkscreen (SIL OFL 1.1), Special Elite (Apache 2.0). Textes des licences dans `LICENCES`.
