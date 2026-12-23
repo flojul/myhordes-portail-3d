@@ -1,0 +1,19 @@
+// Dehors, dans une vraie partie : ce que la page du jeu affiche de la case où l'on se trouve.
+// Rien n'est demandé au jeu ni calculé : on relève ce qui est à l'écran, et la ville 3D le montre.
+const txt = (e) => (e?.textContent || '').replace(/\s+/g, ' ').trim(), nb = (s) => parseInt(String(s).replace(/[^\d-]/g, ''), 10) || 0;
+export const DEHORS = /^beyond\/desert(\/|$)/;
+// Les huit phrases du jeu sur les chances de survie, de la pire à la meilleure
+const PALIERS = [/quasi nulles/i, /très faibles/i, /sont faibles/i, /limitées/i, /satisfaisantes/i, /correctes/i, /élevées/i, /optimales/i];
+
+// Le bandeau du jeu dit de quelle ville il s'agit
+export const villeAffichee = (d) => { const h = d.querySelector('.game-clock[data-town-id]'); return h ? { id: +h.dataset.townId, nom: txt(h.querySelector('.town-name')), jour: nb(txt(h.querySelector('.day-number'))) } : null; };
+
+export function lisDehors(d, icone) {
+  const T = d.querySelector('#beyond_desert_content'), Z = [...d.querySelectorAll('hordes-map .zone')], ici = Z.find((z) => z.classList.contains('active')), ville = Z.find((z) => z.classList.contains('town')); if (!T || !ici || !ville) return null;
+  const place = (z) => [parseInt(z.style.gridColumnStart, 10), parseInt(z.style.gridRowStart, 10)], [a, b] = place(ici), [cx, cy] = place(ville), x = a - cx, y = cy - b, vue = d.querySelector('.zone-subplane.center'), nbr = (k) => vue?.querySelectorAll('.actor.' + k).length || 0;
+  const pts = d.querySelector('.zombies-cp'), n = /\d/.test(txt(pts)) ? nb(txt(pts)) : nbr('zombie'), phrase = [...T.querySelectorAll('.zone-camp-info p.emphasis')].map(txt).join(' '), palier = PALIERS.findIndex((r) => r.test(phrase)), fouille = T.querySelector('#mgd-digging-note'), nom = txt(T.querySelector('.ruin-info .ruin-name b')) || txt(T.querySelector('.ruin-info .ruin-name')), sable = T.querySelector('.ruin-bury-count');
+  const objets = (genre) => { const u = T.querySelector(`#beyond-inventory ul.inventory.${genre}`); return u && { L: [...u.querySelectorAll('li.item:not(.pending)')].map((e) => { const i = e.querySelector('.item-icon img'), q = [...e.children].find((s) => s.tagName === 'SPAN' && !s.classList.contains('item-icon')); return i?.getAttribute('src') && { u: i.getAttribute('src'), i: icone(i.getAttribute('src')), n: i.alt, q: nb(txt(q)) || 1 }; }).filter(Boolean), libres: u.querySelectorAll('li.free').length }; };
+  const gens = [...T.querySelectorAll('.other_citizens .citizen-box')].map((e) => { const r = e.closest('.beyond-escort-on, .beyond-escort-off') || e.parentNode, S = [...r.querySelectorAll('ul.status img')].map((i) => icone(i.getAttribute('src'))), src = [...e.querySelectorAll('img')].map((i) => i.getAttribute('src')); return { pseudo: txt(e.querySelector('.username, [x-user-id]')), suit: r.classList.contains('beyond-escort-on'), campe: S.includes('status_camper'), creuse: S.includes('small_gather') || r.classList.contains('beyond-escort-on') && !!r.querySelector('[x-countdown-to]'), attend: !!r.querySelector('button img[src*="escort_on"]'), enligne: src.some((s) => /player_online/.test(s)), metier: icone(src.find((s) => s.includes('/professions/')) || '') }; }).filter((g) => g.pseudo);
+  return { x, y, porte: !x && !y, z: x || y ? n : 0, tues: nbr('splatter'), bloque: !!T.querySelector('.zone-blocked-warning #escape-btn'), epuise: !!T.querySelector('#mgd-zone-note'), creuse: !!fouille?.querySelector('img[src*="small_gather"]'), palier: palier < 0 ? null : palier, cache: T.querySelector('#beyond-inventory')?.dataset.locked === '1',
+    ruine: nom || vue?.querySelector('.ruin') ? { nom: nom.replace(/^.*?:\s*/, '') || txt(vue.querySelector('.hovertext')), sable: sable ? Math.max(1, sable.querySelectorAll('.sand').length) : 0 } : null, sol: objets('desert')?.L || null, sac: objets('rucksack'), gens, escorte: !!T.querySelector('#escort_force_return'), mene: !T.querySelector('.actions-box') };
+}

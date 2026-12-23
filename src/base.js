@@ -7,7 +7,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { bruit, dunes, lisse, ciel, etoiles } from './monde.js';
+import { bruit, dunes, lisse, ciel, etoiles } from './monde.js'; import { jet, flot } from './eauvive.js';
+export const sang = { value: 0 };                     // sang séché sur la face extérieure du rempart : monte avec les jours
 import * as T from './textures.js';
 
 export const $ = (s) => document.querySelector(s);
@@ -42,7 +43,7 @@ export function taille() {
 addEventListener('resize', taille);
 
 /* ---------- Lumière ---------- */
-export const voute = ciel(), soleil = new THREE.DirectionalLight('#fff', 3); const astres = etoiles(), appoint = new THREE.HemisphereLight('#fff', '#8a6540', .4);
+export const voute = ciel(), soleil = new THREE.DirectionalLight('#fff', 3), astres = etoiles(); const appoint = new THREE.HemisphereLight('#fff', '#8a6540', .4);
 voute.scale.setScalar(2.4); astres.scale.setScalar(2.4);
 soleil.castShadow = true; soleil.shadow.mapSize.set(4096, 4096); soleil.shadow.bias = -.0004; soleil.shadow.normalBias = .05; scene.add(voute, astres, soleil, soleil.target, appoint);
 const pmrem = new THREE.PMREMGenerator(rendu), cielSeul = new THREE.Scene(); cielSeul.add(new THREE.Mesh(voute.geometry, voute.material)); let env = null, envH = -9;
@@ -51,7 +52,7 @@ const A = new THREE.Color(), B = new THREE.Color(), D = new THREE.Color(), mel =
 export const jour = { nuit: 0, feux: 0, dir: new THREE.Vector3(0, 1, 0) };
 export function heure() {
   const h = etat.heure, soir = Math.max(lisse(16.6, 20, h), 1 - lisse(6, 8.5, h)), nuit = jour.nuit = Math.max(lisse(19.3, 21.6, h), 1 - lisse(5, 6.6, h));
-  const az = h < 12 ? 2.1 + (h - 6) * .12 : -.95 + (h - 13) * .2, ht = nuit > .5 ? .72 : Math.max(.24, Math.sin(((21.2 - h) / 15) * Math.PI));
+  const az = h < 6 ? 1.25 + h * .1417 : 2.1 + (h - 6) * .12 + (h < 9.5 ? 0 : (5.333 + (h - 13) * .2 - 2.1 - (h - 6) * .12) * lisse(9.5, 14.5, h)), ht = nuit > .5 ? .72 : Math.max(.24, Math.sin(((21.2 - h) / 15) * Math.PI));
   const dir = jour.dir.set(Math.sin(az), ht, Math.cos(az) * .8).normalize(), u = voute.material.uniforms;
   u.haut.value.copy(mel(0, soir, nuit)); u.bas.value.copy(mel(1, soir, nuit)); u.halo.value.copy(mel(2, soir, nuit)); u.astre.value.copy(dir);
   scene.fog.color.copy(u.bas.value); scene.fog.density = .0042 + soir * .0014;
@@ -80,15 +81,15 @@ export async function matieres() {
     mats[k] = new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, roughnessMap, metalness: metal, side: ['toile', 'tole', 'rouille', 'peint'].includes(k) ? THREE.DoubleSide : THREE.FrontSide });
     mats[k].color.setScalar(f); if (k === 'beton') mats[k].color.setRGB(1.72, 1.52, 1.34); mats[k].normalScale.setScalar(n);
     // grandes taches d'usure à l'échelle du monde : deux murs voisins ne se ressemblent plus
-    mats[k].onBeforeCompile = (s) => {
+    mats[k].onBeforeCompile = (s) => { s.uniforms.sang = sang;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vM;').replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 q=vec4(transformed,1.);
         #ifdef USE_INSTANCING
           q=instanceMatrix*q;
         #endif
         vM=(modelMatrix*q).xyz; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vM; ${BRUIT3}`).replace('#include <map_fragment>', `#include <map_fragment>
-        { float n=b3(vM*.8)*.6+b3(vM*2.7)*.4; diffuseColor.rgb*=.78+.44*n; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.82),smoothstep(.45,.75,b3(vM*.37+7.))*.6); diffuseColor.rgb=clamp(diffuseColor.rgb,0.,4.); }`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vM; uniform float sang; ${BRUIT3} ${SANG}`).replace('#include <map_fragment>', `#include <map_fragment>
+        { float n=b3(vM*.8)*.6+b3(vM*2.7)*.4; diffuseColor.rgb*=.78+.44*n; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.82),smoothstep(.45,.75,b3(vM*.37+7.))*.6); diffuseColor.rgb=clamp(diffuseColor.rgb,0.,4.); if(sang>0.){ float g=taches(vM,normalize(cross(dFdx(vM),dFdy(vM)))); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.055,.008,.006),vec3(.2,.014,.01),b3(vM*5.)),g); } }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 nG=nonPerturbedNormal; if(!(dot(nG,nG)>.2)) nG=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fl=smoothstep(.06,.4,length(fwidth(vNormalMapUv))); normal=mix(normal,nG,fl); if(!(dot(normal,normal)>.05)) normal=nG; normal=normalize(normal); }`)
         .replace('#include <opaque_fragment>', `outgoingLight=clamp(outgoingLight,vec3(0.),vec3(3.)); if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b>=0.)) outgoingLight=diffuseColor.rgb*.3;\n#include <opaque_fragment>`);
@@ -96,40 +97,63 @@ export async function matieres() {
   }));
   mats.peau = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
   mats.eclat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });      // feu, eau vive, arcs : leur propre couleur, jour et nuit
+  mats.jet = jet; mats.flot = flot;
   mats.noir = new THREE.MeshStandardMaterial({ color: '#0a0806', roughness: 1 });
   // la couleur d'instance allume ou éteint chaque maison
   mats.lueur = new THREE.MeshStandardMaterial({ color: '#3a2a18', emissive: '#ffa347', roughness: .3 });
   mats.lueur.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance*=vColor.rgb;\n#endif'); };
 }
+// Éclaboussures et coulures : seulement au ras du rempart, côté désert
+const SANG = `float taches(vec3 p,vec3 n){ float v=length(p.xz); if(v<41.||v>66.||p.y>4.6) return 0.; float r=v; for(int i=0;i<2;i++){ float e=2.2+3.*pow(min(1.,r/${R}.),1.3); r=pow(pow(abs(p.x),e)+pow(abs(p.z),e),1./e); } if(r<${R - 1}.4||r>${R + 1}.9||dot(n.xz,p.xz/v)<.25) return 0.;
+  float zone=b3(p*.33+4.), k=b3(p*1.5)*.6+b3(p*4.3)*.3+b3(p*13.)*.1, coul=b3(vec3(p.x*5.5,p.y*.45,p.z*5.5))*.7+b3(vec3(p.x*13.,p.y*.9,p.z*13.))*.3, bas=1.-smoothstep(.6,4.2,p.y), s=1.02-sang*(.3+.22*zone+.16*bas);
+  return clamp(max(smoothstep(s-.3,s-.22,k*.75+zone*.2),smoothstep(s-.24,s-.15,coul*.72+zone*.2)*bas),0.,1.)*.9; }`;
 const BRUIT3 = `float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   float b3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
 /* ---------- Sol ---------- */
-export const RUES = [19.6, 26.8, 33.9], PLACE = 11.2;      // rues étroites : la ville est petite et son rempart ne bouge jamais
-const relief = (x, z) => { const d = Math.max(norme(x, z) - R - 7, 0); return bruit(x * .5, z * .5) * .1 + bruit(x * .13 + 5, z * .13) * .22 - .2 + lisse(0, 55, d) * dunes(x, z) * 1.7; };
+export const PLACE = 11.2;                            // la ville est petite et son rempart ne bouge jamais
+// Plan du bidonville, calculé une fois pour toutes puis vérifié (aucun recouvrement, à aucun niveau de maison) : toujours le même.
+// M : les 40 terrains de maison [x, z, tour] ; C : chantiers et annexes par nom ; N, A : ruelles (carrefours, puis [de, à, demi-largeur]) ; V : placettes [x, z, rayon] ; P : arches [x, z, tour, échelle]
+export const PLAN = /*PLAN*/{"M":[[9.1,21.02,-2.625],[7.05,-22.57,0.259],[-2.86,-23.1,-0.028],[18.89,-15.26,-1.279],[-10.5,-21.39,0.022],[-18.19,19.76,-3.1],[2.83,25.42,0.603],[27.5,-0.08,1.236],[15.86,18.79,-2.789],[-24.52,-13.63,-1.509],[14.22,-23.59,-2.9],[-29.38,5.87,0.27],[16.03,25.51,0.208],[25.85,-16.57,-2.753],[22.98,24.26,0.207],[-20.55,26.65,-1.141],[-7.52,35.45,-2.961],[36.32,9.67,-1.831],[31.92,23.1,-0.397],[-37.63,3.09,1.584],[-36.77,-4,1.635],[-36.78,-11.76,1.545],[-37.83,11.11,1.589],[12.48,36.8,-3.141],[17.34,-36.4,0.079],[-15.2,-37.44,0.031],[36.33,-19.23,-1.327],[19.65,36.85,-3.025],[-36.8,-19.31,1.416],[-36.71,19,1.322],[24.62,-36.43,-0.029],[-33.3,-26.21,1.208],[31.94,15.87,-1.967],[34.89,-26.09,-1.326],[-22.15,-37.28,0.056],[26.66,35.6,-2.873],[-34.68,27.92,1.995],[-29.71,34.15,2.289],[-31.93,-33.64,1.415],[33.51,-32.97,-1.323]],"C":{"Tour de guet":[10.41,27.32,0.038],"Armurerie":[-14.6,33.93,-3.395],"Catapulte primitive":[36.75,-7.16,-1.736],"Phare":[24.33,9.53,-1.961],"Salle de garde":[22.99,18.15,-2.937],"Décharge publique":[-6.56,-29.98,-1.648],"Cantine centrale":[22.38,-6.04,0.877],"Crémato-Cue":[30.81,-4.96,2.351],"Poulailler":[-23.6,2.78,1.665],"Potence":[-31.38,14.75,0.867],"Laboratoire central":[8.23,-13.12,-3.06],"Porcherie":[37.31,2.98,-1.831],"Potager":[-6.12,24.8,1.568],"Purificateur":[-27.6,-5.93,-1.427],"Douches":[14.52,8.85,0.217],"Derrick":[-14.4,-27.3,-3.129],"Espace nature des Ermites":[-16.64,8.78,-1.57],"Source Purificatrice d'Âme":[0.51,-30.1,0.334],"Infirmerie":[37.1,-12.32,-1.523],"Architectoire":[22.73,-25.94,0.179],"Cinéma":[9.96,-35.03,0.334],"Sanctuaire":[-16.72,-19.64,-0.375],"Grande roue de Grostas":[33.83,31.29,-2.181],"Montgolfière":[27.66,-10.46,1.989],"Statue du Corbeau":[5.82,-30.35,0.334],"Château de sable":[-25.81,22.18,-2.764],"Manufacture":[16.58,-7.6,-1.573],"Projet Éden":[-19.71,-27.78,-1.56],"Tour des Gardiens":[5.97,12.71,0.482],"Repaire des Éclaireurs":[6.18,35.35,-1.576],"Magasin suédois":[-21.84,36.47,-2.652],"Animalerie":[-13.86,27.2,0.153],"Réacteur soviétique":[-23.62,9.31,1.379],"Hamâme":[-15.01,-12.52,1.095],"Bassin":[-8.86,-11.67,-2.957],"Thermes de l'Or bleu":[-20.61,-8.21,0.215],"Boucherie":[35.74,-2.52,-1.448],"Fondations":[-9.63,11.59,-2.491],"Bureau des esclavagistes":[-23.14,-21.78,-0.784],"Croix en chocolat":[-0.7,-12.83,0.444],"Autel de la rédemption":[-18.76,-14.26,2.567],"Guillotine à Bokor":[-25.86,-28.01,0.447],"Brasier Sacrificiel":[-14.29,-7.51,1.471],"Pluie bénite":[19.19,-23.13,0.3],"Détecteur à eau":[2.75,6.75,-1.362],"Pommier de l’Outre-Monde":[-9.83,20.24,-0.441],"Feu de joie":[-7.6,7.6,2.326],"PMV géant":[7.6,-7.6,-0.791],"Poupée vaudou XXL":[-7.6,-7.6,0.821],"Foreuse puits":[8,-1.12,2.6],"Percée":[9.63,-0.26,1.518],"Robinetterie":[10.01,1.26,1.507],"La Bamba":[10.28,5.35,1.284],"Dictature des héros":[18.31,5.62,0.101],"Ville souterraine":[-5.6,13.6,-0.5],"Cercueils sur ressorts":[-0.93,-36.29,-0.406],"Filtre":[-25.37,-5.44,1.722],"Fertilisation sauvage":[-3.45,18.05,2.399],"Pamplemousses explosifs":[-9.9,23.21,1.308],"Registre de chantier":[14.92,5.69,-3.098],"Établi des Techniciens":[20.45,2.73,2.242],"Cantine à bois":[20.65,0.23,0.113],"Carte améliorée":[11.43,24.15,0.199],"Planificateur":[7.5,29.53,0.027],"Meuleuse manuelle":[-12.6,37.88,-2.89],"Lance-bêtes":[39.09,-2.45,-1.056],"Grand déménagement":[-11.26,13.08,1.051],"Plan d'urbanisme":[-2.91,-14.31,-2.319],"Stratégies citoyennes":[18.67,-26.46,1.558]},"N":[[0,37.2],[1.5,32.5],[-2.77,26.87],[-1.54,20.22],[1.69,16.39],[1.16,12.57],[9.6,9.6],[11.68,-7.64],[2,-12.53],[-11.7,-8.26],[-11.79,8.36],[18.94,12.15],[21.48,5.86],[12.43,-17.83],[1.11,-16.8],[-11.96,-15.25],[-20.83,-2.75],[-20.04,13.89],[30.16,28.95],[30.15,8.09],[33.49,-7.42],[27.54,-30.78],[16.68,-30.17],[-10.29,-31.32],[-28.08,-23.09],[-31.17,-8.17],[-30.3,12.46],[-25.07,31.59],[2.8,17.69],[10.41,13.69],[20.19,9.99],[8.6,-16.64],[-1.49,-17.24],[-6.26,-15.37],[-20.18,8.2],[-12.71,13.87],[-6.17,18.99],[4.42,31.36],[12.07,31.84],[30.71,5.81],[33.22,0.29],[31.06,-13.93],[29.72,-20.25],[19.68,-28.43],[-23.9,-32.03],[-22.92,-26.76],[-30.39,-19.28],[-30.74,-13.15],[-27.3,15.01],[-30.56,20.08],[-17.76,30.45],[-12.38,29.96],[-5.1,29.2],[10.64,11.83],[12.48,-10.32],[1.6,-13.46],[-12.16,-10.17],[-13.38,11.52],[23.83,13.78],[26.45,6.35],[26.81,-23.26],[2.17,-24.05],[-22.62,-18.01],[-30.47,0.59],[-23.12,13.27],[0.6,8.6],[-9.2,0],[-0.6,1.4],[4.3,-3.8],[4.45,-7.3],[4.1,-9.8],[9.4,-3],[11.4,-1.5],[11.3,4.6],[-3.11,24.61],[1.96,14.23],[0.6,10.47],[11.33,-5.1],[2.97,-11],[-11.01,-5.76],[-10.85,5.95],[22.97,5.04],[-22.08,-3.48],[32.89,-9.9],[14.65,-30.65],[-31.4,-5.59],[-30.02,11.87],[-23.17,32.28],[5.08,16.44],[12.86,12.93],[21.09,7.64],[6.06,-16.37],[-3.89,-16.78],[-8.67,-14.86],[-20.08,10.79],[-10.48,14.78],[-4.01,20.01],[6.91,31.08],[14.64,31.8],[31.59,3.51],[33.75,-2.17],[30.32,-16.39],[29.24,-22.81],[17.61,-29.05],[-24.69,-30.91],[-23.6,-25.05],[-30.98,-16.87],[-30.83,-10.56],[-27.23,16.77],[-30.8,22.11],[-15.23,30.01],[-9.79,29.78],[-2.72,29.75],[12.46,12.81],[12.77,-12.86],[1.17,-15.2],[-12.3,-12.7],[-15.24,12.94],[25.9,13.19],[28.49,7.24],[27.93,-25.02],[3.55,-25.85],[-24.74,-19.31],[-31.6,-0.15],[-25.67,12.76],[-30.7,0.44],[-31.2,1.2],[-31.8,2],[-30.18,12.2],[-31,11.8],[-31.8,11.4],[-24.44,-31.27],[-25.2,-31.8],[-26,-32.4],[24.2,5.5],[23.95,-2.6]],"A":[[0,1,1.7],[1,2,1.7],[74,3,1.7],[3,4,1.7],[75,5,1.7],[3,28,0.85],[88,29,0.85],[89,11,0.85],[11,30,0.85],[90,12,0.85],[13,31,0.85],[91,14,0.85],[14,32,0.85],[92,33,0.85],[93,15,0.85],[16,34,0.85],[94,17,0.85],[17,35,0.85],[95,36,0.85],[96,3,0.85],[1,37,0.85],[97,38,0.85],[98,18,0.85],[19,39,0.85],[99,40,0.85],[100,20,0.85],[83,41,0.85],[101,42,0.85],[102,21,0.85],[21,43,0.85],[103,22,0.85],[23,44,0.85],[104,45,0.85],[105,24,0.85],[24,46,0.85],[106,47,0.85],[107,25,0.85],[26,48,0.85],[108,49,0.85],[109,27,0.85],[87,50,0.85],[110,51,0.85],[111,52,0.85],[112,1,0.85],[6,53,0.95],[113,11,0.95],[7,54,0.95],[114,13,0.95],[8,55,0.95],[115,14,0.95],[9,56,0.95],[116,15,0.95],[10,57,0.95],[117,17,0.95],[11,58,0.85],[118,19,0.85],[81,134,0.85],[119,19,0.85],[13,60,0.85],[120,21,0.85],[14,61,0.85],[121,84,0.85],[15,62,0.85],[122,24,0.85],[82,63,0.85],[123,85,0.85],[17,64,0.85],[124,86,0.85],[76,65,1.2],[65,67,0.7],[67,66,0.7],[66,80,0.7],[66,79,0.7],[67,68,0.7],[68,69,0.7],[69,70,0.7],[70,78,0.7],[68,71,0.7],[71,72,0.7],[72,77,0.7],[72,73,0.7],[73,6,0.7],[65,6,0.7],[2,74,1.7],[4,75,1.7],[5,76,1.2],[7,77,0.7],[8,78,0.7],[9,79,0.7],[10,80,0.7],[12,81,0.85],[16,82,0.85],[20,83,0.85],[22,84,0.85],[25,85,0.85],[26,128,0.85],[27,87,0.85],[28,88,0.85],[29,89,0.85],[30,90,0.85],[31,91,0.85],[32,92,0.85],[33,93,0.85],[34,94,0.85],[35,95,0.85],[36,96,0.85],[37,97,0.85],[38,98,0.85],[39,99,0.85],[40,100,0.85],[41,101,0.85],[42,102,0.85],[43,103,0.85],[44,131,0.85],[45,105,0.85],[46,106,0.85],[47,107,0.85],[48,108,0.85],[49,109,0.85],[50,110,0.85],[51,111,0.85],[52,112,0.85],[53,113,0.95],[54,114,0.95],[55,115,0.95],[56,116,0.95],[57,117,0.95],[58,118,0.85],[59,119,0.85],[60,120,0.85],[61,121,0.85],[62,122,0.85],[63,125,0.85],[64,124,0.85],[125,123,0.85],[125,126,0.5],[126,127,0.5],[128,86,0.85],[128,129,0.5],[129,130,0.5],[131,104,0.85],[131,132,0.5],[132,133,0.5],[134,59,0.85],[134,135,0.5]],"V":[[-23.99,16.16,2.23],[-7.65,26.43,2.05]],"P":[[1.06,33.87,2.833,1],[9.97,13.92,2.047,1],[3.57,-16.59,-1.657,1],[-26.73,-21.56,-2.418,1]]}/*FIN*/;
+export function versRuelle(x, z) {                     // la ruelle la plus proche : distance au bord, arête, point sur l'axe
+  let m = null; PLAN.A.forEach(([i, j, w], e) => { const [ax, az] = PLAN.N[i], ux = PLAN.N[j][0] - ax, uz = PLAN.N[j][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz))), p = [ax + ux * t, az + uz * t], d = Math.hypot(x - p[0], z - p[1]) - w; if (!m || d < m.d) m = { d, e, p }; }); return m;
+}
+// Terre battue à l'intérieur des murs, dessinée une fois sur une grille : les ruelles visibles sont celles où l'on marche
+const NB = 384, CB = 96, battue = new Uint8Array(NB * NB);
+function trace(x0, z0, x1, z1, l, fort) {              // une bande usée, plus ou moins large, jamais tout à fait droite
+  const m = l + 2, c = (v) => Math.max(0, Math.min(NB - 1, Math.round((v / CB + .5) * NB - .5))), ux = x1 - x0, uz = z1 - z0, L2 = ux * ux + uz * uz || 1;
+  for (let j = c(Math.min(z0, z1) - m); j <= c(Math.max(z0, z1) + m); j++) for (let i = c(Math.min(x0, x1) - m); i <= c(Math.max(x0, x1) + m); i++) { const x = ((i + .5) / NB - .5) * CB, z = ((j + .5) / NB - .5) * CB, t = Math.max(0, Math.min(1, ((x - x0) * ux + (z - z0) * uz) / L2)), d = Math.hypot(x - x0 - ux * t, z - z0 - uz * t) + (bruit(x * .55 + 3, z * .55) - .5) * .9, v = 255 * fort * Math.exp(-((Math.max(0, d - l * .6) / (l * .55 + .25)) ** 2)); if (v > battue[j * NB + i]) battue[j * NB + i] = v; }
+}
+function traceRuelles() {
+  for (let j = 0; j < NB; j++) for (let i = 0; i < NB; i++) { const x = ((i + .5) / NB - .5) * CB, z = ((j + .5) / NB - .5) * CB, q = norme(x, z), v = .24 + .7 * Math.exp(-((Math.max(0, q - PLACE + 1.5 + (bruit(x * .3, z * .3 + 9) - .5) * 3) / 2.2) ** 2)); battue[j * NB + i] = 255 * Math.min(1, q < R ? v : usure(x, z, q)); }
+  for (const [i, j, w] of PLAN.A) trace(...PLAN.N[i], ...PLAN.N[j], w, .97); for (const [x, z, q] of PLAN.V) trace(x, z, x, z, q, .8);
+  for (const [x, z, a] of PLAN.M) { const s = Math.sin(a), c = Math.cos(a), X = x - .3 * c + 3.4 * s, Z = z + .3 * s + 3.4 * c; trace(X, Z, ...versRuelle(X + 2 * s, Z + 2 * c).p, .6, .85); }
+}
+const carteB = new THREE.DataTexture(battue, NB, NB, THREE.RedFormat); carteB.magFilter = carteB.minFilter = THREE.LinearFilter;
+export const plus = {};                                  // rempli par outremonde.js : relief et dessin du sol hors de la ville
+const relief = (x, z) => { const d = Math.max(norme(x, z) - R - 7, 0); return bruit(x * .5, z * .5) * .1 + bruit(x * .13 + 5, z * .13) * .22 - .2 + (d && lisse(0, 55, d) * (plus.relief ? plus.relief(x, z) : dunes(x, z) * 1.7)); };
 const plats = [];                                        // terrain aplani sous les ruines qu'on visite
 export const aplanir = (x, z, dx, dz) => plats.push([x, z, dx, dz, relief(x, z)]);
 export const sol = (x, z) => { let h = relief(x, z); for (const [a, b, dx, dz, y] of plats) { const u = Math.max(0, Math.abs(x - a) - dx), v = Math.max(0, Math.abs(z - b) - dz); if (u < 16 && v < 16) h += (y - h) * (1 - lisse(0, 16, Math.hypot(u, v))); } return h; };
+const usure = (x, z, r) => Math.max(.75 * Math.exp(-(((r - R - 2.5) / 3.5) ** 2)), z > 0 ? .9 * Math.exp(-(((x + Math.sin(z * .07) * 3) / 2.6) ** 2)) * (1 - lisse(60, 130, z)) : 0);   // hors des murs
 export function boue(x, z) {
-  const r = norme(x, z), g = (v, l) => Math.exp(-((v / l) ** 2)); let m = 0;
-  if (r < R) { m = .26 + .8 * g(Math.max(0, r - PLACE + 2), 2.4) * .85; for (const q of RUES) m = Math.max(m, .95 * g(r - q, 1.5)); m = Math.max(m, .95 * g(x, 2.3), .8 * g(z, 2.1)); }
-  else m = Math.max(.75 * g(r - R - 2.5, 3.5), z > 0 ? .9 * g(x + Math.sin(z * .07) * 3, 2.6) * (1 - lisse(60, 130, z)) : 0);
-  return Math.min(1, m);
+  const r = norme(x, z); return r < R ? battue[Math.min(NB - 1, Math.floor((z / CB + .5) * NB)) * NB + Math.min(NB - 1, Math.floor((x / CB + .5) * NB))] / 255 : Math.min(1, usure(x, z, r));
 }
 // Hauteur du terrain tel qu'il est dessiné : loin de la ville ses mailles sont larges et s'écartent de sol()
 export function solVu(x, z) { const n = 220, f = (v) => Math.sign(v) * (Math.abs(v) / 940) ** .4 * n, g = (i) => Math.sign(i) * (Math.abs(i) / n) ** 2.5 * 940, i = Math.floor(f(x)), j = Math.floor(f(z)), x0 = g(i), x1 = g(i + 1), z0 = g(j), z1 = g(j + 1), u = (x - x0) / (x1 - x0), v = (z - z0) / (z1 - z0); return (sol(x0, z0) * (1 - u) + sol(x1, z0) * u) * (1 - v) + (sol(x0, z1) * (1 - u) + sol(x1, z1) * u) * v; }
 export async function terrain() {
+  traceRuelles(); carteB.needsUpdate = true;
   const [sd, sn, bd, bn] = await Promise.all([charge(T.sable_d, true), charge(T.sable_n), charge(T.boue_d, true), charge(T.boue_n)]);
   mats.sable = new THREE.MeshStandardMaterial({ map: sd, normalMap: sn, vertexColors: true, roughness: .96 });
   const g = new THREE.PlaneGeometry(2, 2, 440, 440).rotateX(-Math.PI / 2), p = g.attributes.position, m = new Float32Array(p.count), uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const s = (v) => Math.sign(v) * Math.abs(v) ** 2.5 * 940, x = s(p.getX(i)), z = s(p.getZ(i)); p.setXYZ(i, x, sol(x, z), z); m[i] = boue(x, z); uv.setXY(i, x / 5, z / 5); }
   g.setAttribute('boue', new THREE.BufferAttribute(m, 1)); g.computeVertexNormals();
-  const trou = { value: new THREE.Vector3(0, 0, -1) }; const fait = (perce) => { const mat = new THREE.MeshStandardMaterial({ map: sd, normalMap: sn, roughness: .96, normalScale: new THREE.Vector2(1.1, 1.1) });
+  const trou = { value: new THREE.Vector3(0, 0, -1) }, trouM = { value: new THREE.Vector3(0, 0, -1) }; const fait = (perce, trou) => { const mat = new THREE.MeshStandardMaterial({ map: sd, normalMap: sn, roughness: .96, normalScale: new THREE.Vector2(1.1, 1.1) });
   mat.onBeforeCompile = (s) => {
-    s.uniforms.bd = { value: bd }; s.uniforms.bn = { value: bn }; s.uniforms.trou = trou;
+    s.uniforms.bd = { value: bd }; s.uniforms.bn = { value: bn }; s.uniforms.trou = trou; s.uniforms.carteB = { value: carteB };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float boue; varying float vB; varying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=boue; vP=position.xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D bd,bn; uniform vec3 trou; varying float vB; varying vec2 vP; float kB; vec3 nS,nB;
+      uniform sampler2D bd,bn; uniform sampler2D carteB; uniform vec3 trou; varying float vB; varying vec2 vP; float kB; vec3 nS,nB;
       vec2 hh2(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453); }
       float hh(vec2 p){ return hh2(p).x; }
       float br(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
@@ -141,16 +165,21 @@ export async function terrain() {
         for(int i=0;i<3;i++){ vec2 h=hh2(vs[i]); float a=(h.x-.5)*6.28; mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a)); vec2 u=r*uv+h*7.3; vec3 k=textureGrad(c,u,r*dx,r*dy).rgb; float p=w[i]*(.25+dot(k,vec3(.6))); col+=k*p; nn+=transpose(r)*(textureGrad(n,u,r*dx,r*dy).xy*2.-1.)*p; som+=p; }
         col/=som; nn/=som; nor=vec3(nn,sqrt(max(.05,1.-dot(nn,nn)))); }`)
       .replace('#include <map_fragment>', `${perce ? 'if(max(abs(vP.x-trou.x),abs(vP.y-trou.y))<trou.z) discard;' : ''} vec3 s1,b1; hexa(map,normalMap,vMapUv,.62,s1,nS); hexa(bd,bn,vMapUv*1.2,.55,b1,nB);
-        float g1=br(vP*.045), g2=br(vP*.17+9.), n=br(vP*.55)*.5+br(vP*1.9)*.3+br(vP*6.)*.2; kB=smoothstep(.36,.64,vB*.95+(n-.5)*.95+(dot(b1,vec3(.33))-.35)*.5);
+        float bv=vB; { float dv=max(abs(vP.x),abs(vP.y)), kv=1.-smoothstep(44.,47.,dv); if(kv>0.) bv=mix(vB,texture2D(carteB,vP/96.+.5).r,kv); } float g1=br(vP*.045), g2=br(vP*.17+9.), n=br(vP*.55)*.5+br(vP*1.9)*.3+br(vP*6.)*.2; kB=smoothstep(.36,.64,bv*.95+(n-.5)*.95+(dot(b1,vec3(.33))-.35)*.5);
         vec3 sa=s1*mix(vec3(1.15,.84,.63),vec3(.95,.73,.6),smoothstep(.3,.7,g1))*(.78+.44*g2), bo=b1*mix(vec3(1.02,.92,.84),vec3(.78,.7,.66),smoothstep(.35,.7,g2)); diffuseColor.rgb*=mix(sa,bo,kB)*(.86+.28*br(vP*.09+3.));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=roughness-kB*.14*smoothstep(.55,.8,br(vP*.3+21.));')
-      .replace('#include <normal_fragment_maps>', `vec3 mapN=normalize(mix(nS,nB,kB)); mapN.xy*=normalScale; normal=normalize(tbn*mapN);`);
+      .replace('#include <normal_fragment_maps>', `vec3 mapN=normalize(mix(nS,nB,kB)); mapN.xy*=normalScale; normal=normalize(tbn*mapN);`); plus.sol?.(s);
   };
   mat.customProgramCacheKey = () => 'sol' + perce; return mat; };
-  const t = new THREE.Mesh(g, fait(true)); t.receiveShadow = true; t.frustumCulled = false; scene.add(t);
-  // Un carré de sable fin suit le joueur dehors : le grand terrain est trop grossier loin de la ville
-  const n = 150, gp = new THREE.PlaneGeometry(1, 1, n, n), P = gp.attributes.position, U = gp.attributes.uv; gp.setAttribute('boue', new THREE.BufferAttribute(new Float32Array(P.count), 1)); const pt = new THREE.Mesh(gp, fait(false)); pt.receiveShadow = true; pt.visible = false; pt.frustumCulled = false; scene.add(pt);
-  carreFin = (x, z) => { if (Math.hypot(x, z) < 90) { pt.visible = false; trou.value.z = -1; return; } const c = 150, i = gp.index; for (let k = 0; k < P.count; k++) { const a = k % (n + 1), b = Math.floor(k / (n + 1)), X = x + (a / n - .5) * c, Z = z + (b / n - .5) * c, bord = Math.min(a, b, n - a, n - b) === 0; P.setXYZ(k, X, sol(X, Z) - (bord ? .6 : 0), Z); gp.attributes.boue.setX(k, boue(X, Z)); U.setXY(k, X / 5, Z / 5); } P.needsUpdate = U.needsUpdate = gp.attributes.boue.needsUpdate = true; gp.computeVertexNormals(); pt.visible = true; trou.value.set(x, z, c / 2 - 1.2); };
+  const t = new THREE.Mesh(g, fait(true, trouM)); t.receiveShadow = true; t.frustumCulled = false; scene.add(t);
+  { // au-delà : une couronne qui reprend exactement les points du bord et s'étire jusqu'à se fondre dans la brume
+    const N = 440, au = (k) => { const c = Math.floor(k / N) % 4, i = k % N, id = c === 0 ? i : c === 1 ? N + i * (N + 1) : c === 2 ? N * (N + 1) + N - i : (N - i) * (N + 1); return [p.getX(id), p.getZ(id)]; }, m2 = 4 * N, K = 22, P2 = [], U2 = [], I2 = [];
+    for (let j = 0; j <= K; j++) for (let k = 0; k <= m2; k++) { const [x0, z0] = au(k % m2), e = 1.075 ** j, x = x0 * e, z = z0 * e; P2.push(x, sol(x, z), z); U2.push(x / 5, z / 5); if (j < K && k < m2) { const a = j * (m2 + 1) + k, b = a + m2 + 1; I2.push(a, b, a + 1, a + 1, b, b + 1); } }
+    const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); h.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2)); h.setAttribute('boue', new THREE.BufferAttribute(new Float32Array(P2.length / 3), 1)); h.setIndex(I2); h.computeVertexNormals(); if (h.attributes.normal.getY(5) < 0) { for (let i = 0; i < I2.length; i += 3) [I2[i], I2[i + 1]] = [I2[i + 1], I2[i]]; h.setIndex(I2); h.computeVertexNormals(); } const o = new THREE.Mesh(h, t.material); o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
+  // Deux carrés suivent le joueur dehors, un fin et un moyen : le grand terrain est trop grossier loin de la ville
+  const carre = (n, c, trouDe, trouA, y) => { const gp = new THREE.PlaneGeometry(1, 1, n, n), P = gp.attributes.position, U = gp.attributes.uv, B = new THREE.BufferAttribute(new Float32Array(P.count), 1); gp.setAttribute('boue', B); const o = new THREE.Mesh(gp, trouDe ? fait(true, trouDe) : fait(false, trou)); o.receiveShadow = true; o.visible = false; o.frustumCulled = false; scene.add(o);
+    return (x, z) => { if (Math.hypot(x, z) < 90) { o.visible = false; trouA.value.z = -1; return; } for (let k = 0; k < P.count; k++) { const a = k % (n + 1), b = Math.floor(k / (n + 1)), X = x + (a / n - .5) * c, Z = z + (b / n - .5) * c, bord = Math.min(a, b, n - a, n - b) === 0; P.setXYZ(k, X, sol(X, Z) - (bord ? y : 0), Z); B.setX(k, boue(X, Z)); U.setXY(k, X / 5, Z / 5); } P.needsUpdate = U.needsUpdate = B.needsUpdate = true; gp.computeVertexNormals(); o.visible = true; trouA.value.set(x, z, c / 2 - c / n * 1.2); }; };
+  const fin = carre(150, 150, null, trou, .6), moyen = carre(160, 1000, trou, trouM, 4); carreFin = (x, z) => { fin(x, z); moyen(x, z); }; mats.dune = fait(false, trou);      // le sable remué des campements est peint comme le sol
   return t;
 }
 export let carreFin = () => {};
@@ -166,14 +195,14 @@ export function parties(racine, matiere) {
     g.applyMatrix4(o.matrixWorld); s.push({ g, m: matiere ? mats[o.material.name] : o.material, n: o.material.name });
   }); return s;
 }
-export function pose(nom, change) { const o = new THREE.Group(); for (const { g, m } of pieces[nom]) { const k = new THREE.Mesh(g, change ? change(m) : m); k.castShadow = m !== mats.noir && m !== mats.eclat; k.receiveShadow = true; o.add(k); } return o; }
+export function pose(nom, change) { const o = new THREE.Group(); for (const { g, m } of pieces[nom]) { const k = new THREE.Mesh(g, change ? change(m) : m); k.castShadow = m !== mats.noir && m !== mats.eclat && !m.isShaderMaterial; if (m === mats.jet) k.renderOrder = 2; k.receiveShadow = true; o.add(k); } return o; }
 const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
 export function serie(nom, places, { ombre = true, lueurs } = {}) {
   const o = new THREE.Group();
   for (const { g, m } of pieces[nom]) {
     const k = new THREE.InstancedMesh(g, m, places.length); places.forEach(([x, y, z, ry = 0, s = 1, rx = 0, rz = 0], i) => k.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), new THREE.Vector3(s, s, s))));
     if (m === mats.lueur) places.forEach((_, i) => k.setColorAt(i, new THREE.Color().setScalar(lueurs ? lueurs[i] : 1)));
-    k.castShadow = ombre && m !== mats.noir && m !== mats.lueur; k.receiveShadow = true; o.add(k);
+    k.castShadow = ombre && m !== mats.noir && m !== mats.lueur && !m.isShaderMaterial; if (m === mats.jet) k.renderOrder = 2; k.receiveShadow = true; o.add(k);
   }
   scene.add(o); return o;
 }

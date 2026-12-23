@@ -1,6 +1,6 @@
 // npm run build : écrit site/ (version en ligne) et portail-hors-ligne.html (un seul fichier à ouvrir)
 import { build } from 'esbuild'; import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'; import { createHash } from 'node:crypto';
-const o = { bundle: true, minify: true, write: false, logLevel: 'warning', charset: 'utf8', target: 'es2022', loader: { '.woff2': 'dataurl', '.gif': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.glb': 'binary', '.bin': 'binary' } };
+const o = { bundle: true, minify: true, write: false, logLevel: 'warning', charset: 'utf8', target: 'es2022', loader: { '.woff2': 'dataurl', '.ttf': 'dataurl', '.gif': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.glb': 'binary', '.bin': 'binary' } };
 const fait = async (f, plus) => (await build({ ...o, ...plus, entryPoints: [f] })).outputFiles[0].text, sur = (s) => s.replace(/<\/script/gi, '<\\/script');
 // Une image citée plusieurs fois n'est écrite qu'une fois, dans une variable CSS
 const uneFois = (c) => { const V = new Map(), P = c.split(/(@font-face\{[^}]*\})/); const corps = P.map((b) => (b.startsWith('@font-face') ? b : b.replace(/url\(("?)(data:[^")]+)\1\)/g, (m) => { if (!V.has(m)) V.set(m, `--u${V.size}`); return `var(${V.get(m)})`; }))).join(''); return `:root{${[...V].map(([u, n]) => `${n}:${u}`).join(';')}}` + corps; };

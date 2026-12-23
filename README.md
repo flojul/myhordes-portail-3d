@@ -9,12 +9,14 @@ Une ville [MyHordes](https://myhordes.eu) à visiter en 3D dans le navigateur, a
 ## Ce que c'est, et ce que ce n'est pas
 
 - C'est une **démo**. La ville de Fort-Gamelle, ses habitants, son forum et ses messages sont inventés.
-- Elle **ne se connecte pas** à MyHordes : pas de compte, pas de mot de passe, aucune donnée envoyée. On ne peut pas encore y jouer ses vraies parties.
+- Elle **ne se connecte pas** à MyHordes : pas de compte, pas de mot de passe, aucune donnée envoyée. On n'y joue pas ses vraies parties : c'est le rôle de l'[extension de navigateur](extension/LISEZMOI.md), encore à l'essai.
 - C'est un projet de fan. Il n'est ni fait ni approuvé par l'équipe de MyHordes ou par Motion Twin.
 
 ## Ce qu'on peut faire
 
-- Tourner autour de la ville, cliquer une maison, le puits, la banque ou un chantier pour ouvrir sa page.
+- Tourner autour de la ville, cliquer une maison, le puits ou la banque pour ouvrir sa page, un bâtiment pour lire sa fiche.
+- Voir à la banque et au sol les vrais objets du jeu, chacun avec son modèle 3D.
+- Changer l'heure et le jour (réglage en bas à gauche, dans la démo seulement).
 - Lire la gazette, le registre et le forum, prendre son eau, participer à un chantier, fabriquer à l'atelier.
 - Sortir par la Grande Porte, se déplacer dans l'Outre-Monde, fouiller, explorer un hôpital, un hôtel et un bunker abandonnés.
 - Passer la nuit et découvrir la gazette du lendemain.
@@ -39,8 +41,11 @@ npm start       # http://127.0.0.1:8940
 |---|---|
 | `src/scene.js` | la ville, l'Outre-Monde, la caméra |
 | `src/pages.js`, `src/ui.js` | les pages du jeu et leurs éléments |
+| `src/ruine*.js` | l'exploration des bâtiments |
+| `src/objets3d.js` | les objets, à la banque et au sol |
 | `src/jeu.js`, `src/donnees.js` | les règles simplifiées et la ville inventée |
 | `src/attente.js`, `src/chargeur.js` | l'écran de chargement et le téléchargement |
+| `extension/` | l'extension : le pont entre la page du jeu et la 3D ([ce qu'elle fait et ne fait pas](extension/LISEZMOI.md)) |
 | `assets/` | modèles, matières, personnages et images du jeu |
 
 `npm run css` refait `src/style/origine.css` à partir d'une copie de MyHordes déjà construite (variable `MYHORDES`).
@@ -58,5 +63,8 @@ Chaque envoi sur `main` remet la démo en ligne.
 | Matières et quelques objets | [Poly Haven](https://polyhaven.com) | CC0 |
 | Moteur 3D | [three.js](https://threejs.org) | [MIT](LICENCES/MIT-three.js.txt) |
 | Polices Nunito et Courier Prime | Google Fonts | [SIL OFL 1.1](LICENCES/OFL-Nunito-CourierPrime.txt) |
+| Police Rye | Sorkin Type, Google Fonts | [SIL OFL 1.1](LICENCES/Rye-OFL.txt) |
+| Police Silkscreen (écran des bâtiments) | Jason Kottke, Google Fonts | [SIL OFL 1.1](LICENCES/OFL-Silkscreen.txt) |
+| Police Special Elite | Astigmatic, Google Fonts | [Apache 2.0](LICENCES/Apache-2.0-SpecialElite.txt) |
 
 À cause des images du jeu, l'ensemble ne peut pas être utilisé à des fins commerciales.

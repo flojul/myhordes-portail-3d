@@ -1,7 +1,7 @@
 // Essai 3, personnages : corps et clips Rocketbox (MIT, Microsoft), marche de zombie 100STYLE (CC BY 4.0, Ian Mason). Code jetable.
 import * as THREE from 'three';
 import { scene, pieces, charge } from './base.js';
-import IC from '../assets/personnages/clips.json'; import IP from '../assets/personnages/corps.json'; import * as C from './corps.js';
+import IC from '../assets/personnages/clips.json'; import IP from '../assets/personnages/corps.json'; import * as C from './corps.js'; import { MORT } from './postures.js';
 
 export const HOMMES = IP.groupes.hommes, FEMMES = IP.groupes.femmes, ZOMBIES = IP.groupes.zombies; export const corps = {}; const BRAS = [IC.os.indexOf('L Clavicle'), IC.os.indexOf('R Clavicle'), IC.os.indexOf('L Thigh')], NO = IC.os.length, PA = IC.pa, TYPES = { float32: Float32Array, uint16: Uint16Array, int8: Int8Array, uint8: Uint8Array };
 const demi = THREE.DataUtils.toHalfFloat, de = (b, T, o, n) => new T(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + n * T.BYTES_PER_ELEMENT));
@@ -9,24 +9,35 @@ const fois = (a, b, o) => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c
 const poseT = new Float64Array(NO * 3), poseR = Array.from({ length: NO }, () => new Float64Array(9)), RL = new Float64Array(9);
 function rotation(x, y, z, w, o) { o[0] = 1 - 2 * (y * y + z * z); o[1] = 2 * (x * y - z * w); o[2] = 2 * (x * z + y * w); o[3] = 2 * (x * y + z * w); o[4] = 1 - 2 * (x * x + z * z); o[5] = 2 * (y * z - x * w); o[6] = 2 * (x * z - y * w); o[7] = 2 * (y * z + x * w); o[8] = 1 - 2 * (x * x + y * y); }
 // Les clips sont des rotations : chaque corps garde ses propres proportions
-function squelette(I, sexe, zombie) {
-  const noms = Object.keys(IC.clips).filter((n) => n[0] === (zombie ? 'z' : sexe)).flatMap((n) => zombie ? [n, n + '~bas', n + '~un'] : [n]), lignes = noms.reduce((s, n) => s + IC.clips[n.split('~')[0]].n, 0), T = new Uint16Array(lignes * NO * 12), clips = {}, rest = I.rest, ech = rest[0][7] / IC.H[zombie ? 'm' : sexe]; let L = 0;
+// E : gestes fabriqués, { nom, de (clip de départ), n et ips (sinon ceux du clip), image (sinon toutes), fait (retouche os par os) }. L0 : première ligne libre
+function squelette(I, sexe, zombie, E = null, L0 = 0) {
+  const noms = E ? E.map((e) => (zombie ? 'z_' : sexe + '_') + e.de) : Object.keys(IC.clips).filter((n) => n[0] === (zombie ? 'z' : sexe)).flatMap((n) => zombie ? [n, n + '~bas', n + '~un'] : [n]), lignes = noms.reduce((s, n, j) => s + (E?.[j].n || IC.clips[n.split('~')[0]].n), 0), T = new Uint16Array(lignes * NO * 12), clips = {}, rest = I.rest, ech = rest[0][7] / IC.H[zombie ? 'm' : sexe]; let L = 0;
   const RR = rest.map((m) => [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]), RT = rest.map((m) => [m[3], m[7], m[11]]), LT = rest.map((m, b) => { const p = PA[b]; if (p < 0) return [0, 0, 0]; const d = [0, 1, 2].map((k) => RT[b][k] - RT[p][k]); return [0, 1, 2].map((k) => RR[p][k] * d[0] + RR[p][3 + k] * d[1] + RR[p][6 + k] * d[2]); }), S = new Float64Array(9);
-  for (const n of noms) {
-    const [vrai, bras] = n.split('~'), K = IC.clips[vrai], q = de(C.clips, Int16Array, K.o, K.n * NO * 4), p = de(C.clips, Float32Array, K.o + K.n * NO * 8, K.n * 3); const A = bras && IC.clips[/marche/.test(n) ? 'm_walk_slow_01' : 'm_idle_neutral_01'], qA = A && de(C.clips, Int16Array, A.o, A.n * NO * 4); clips[n.slice(2)] = { l: L, n: K.n, ips: K.ips, v: K.v * ech };
+  noms.forEach((n, j0) => { const e = E?.[j0];
+    const [vrai, bras] = n.split('~'), K = IC.clips[vrai], q = de(C.clips, Int16Array, K.o, K.n * NO * 4), p = de(C.clips, Float32Array, K.o + K.n * NO * 8, K.n * 3); const A = bras && IC.clips[/marche/.test(n) ? 'm_walk_slow_01' : 'm_idle_neutral_01'], qA = A && de(C.clips, Int16Array, A.o, A.n * NO * 4); const nf = e?.n || K.n; clips[e?.nom || n.slice(2)] = { l: L + L0, n: nf, ips: e?.ips || K.ips, v: K.v * ech * (e?.v || 1) };
     if (A) for (let f = 0; f < K.n; f++) for (let b = BRAS[0]; b < BRAS[bras === 'un' ? 1 : 2]; b++) { const i = (f * NO + b) * 4, j = (Math.floor(f / K.n * A.n) * NO + b) * 4; let d = 0; for (let k = 0; k < 4; k++) d += q[i + k] * qA[j + k]; const s = d < 0 ? -1 : 1; for (let k = 0; k < 4; k++) q[i + k] = q[i + k] * .16 + s * qA[j + k] * .84; }   // bras qui pendent : ceux d'une marche ou d'un repos ordinaires
-    for (let f = 0; f < K.n; f++, L++) for (let b = 0; b < NO; b++) {
+    const os1 = (f, b) => {
       const i = (f * NO + b) * 4, m = Math.hypot(q[i], q[i + 1], q[i + 2], q[i + 3]) || 1, a = PA[b], R = poseR[b]; rotation(q[i] / m, q[i + 1] / m, q[i + 2] / m, q[i + 3] / m, a < 0 ? R : RL);
       if (a < 0) for (let k = 0; k < 3; k++) poseT[k] = (k === 1 ? RT[0][1] : RT[0][k]) + p[f * 3 + k] * ech - (zombie && k === 1 ? .016 : 0); else { const P = poseR[a]; fois(P, RL, R); for (let k = 0; k < 3; k++) poseT[b * 3 + k] = poseT[a * 3 + k] + P[k * 3] * LT[b][0] + P[k * 3 + 1] * LT[b][1] + P[k * 3 + 2] * LT[b][2]; }
-      const Z = RR[b], o = (L * NO + b) * 12; for (let r = 0; r < 3; r++) { let t = poseT[b * 3 + r]; for (let c = 0; c < 3; c++) { S[r * 3 + c] = R[r * 3] * Z[c * 3] + R[r * 3 + 1] * Z[c * 3 + 1] + R[r * 3 + 2] * Z[c * 3 + 2]; t -= S[r * 3 + c] * RT[b][c]; T[o + r * 4 + c] = demi(S[r * 3 + c]); } T[o + r * 4 + 3] = demi(t); }
+    }, bas = () => Math.min(poseT[36 * 3 + 1] - .055 * ech, poseT[37 * 3 + 1], poseT[40 * 3 + 1] - .055 * ech, poseT[41 * 3 + 1]); let appui = 1e9; const G = e && { poseR, poseT, LT, RR, ech, tour: 0 };
+    if (e) { let haut = -9; for (let f = 0; f < K.n; f++) { for (let b = 0; b < NO; b++) os1(f, b); appui = Math.min(appui, bas()); const R = poseR[38], av = R[6] * LT[39][0] + R[7] * LT[39][1] + R[8] * LT[39][2]; if (av > haut) { haut = av; G.tour = f / K.n; } } }      // le sol de ce clip, et l'instant où le pied droit se pose
+    for (let f = 0; f < nf; f++, L++) {
+      const src = e?.image ?? f % K.n; for (let b = 0; b < NO; b++) { os1(src, b); if (e) e.fait(b, poseR[b], Object.assign(G, { u: f / nf, s: f / (e.ips || K.ips) })); } if (e?.sol !== false && e) { const dy = appui - bas(); for (let b = 0; b < NO; b++) poseT[b * 3 + 1] += dy; }
+      for (let b = 0; b < NO; b++) { const R = poseR[b];
+      const Z = RR[b], o = (L * NO + b) * 12; for (let r = 0; r < 3; r++) { let t = poseT[b * 3 + r]; for (let c = 0; c < 3; c++) { S[r * 3 + c] = R[r * 3] * Z[c * 3] + R[r * 3 + 1] * Z[c * 3 + 1] + R[r * 3 + 2] * Z[c * 3 + 2]; t -= S[r * 3 + c] * RT[b][c]; T[o + r * 4 + c] = demi(S[r * 3 + c]); } T[o + r * 4 + 3] = demi(t); } }
     }
-  }
-  const os = new THREE.DataTexture(T, NO * 3, lignes, THREE.RGBAFormat, THREE.HalfFloatType); os.needsUpdate = true; return { os, clips, T };
+  });
+  return { clips, T };
+}
+const textureOs = (T) => { const os = new THREE.DataTexture(T, NO * 3, T.length / NO / 12, THREE.RGBAFormat, THREE.HalfFloatType); os.needsUpdate = true; return os; };
+// Ajoute des gestes fabriqués à un corps déjà chargé (une seule fois par nom)
+export function ajouteGestes(nom, E) {
+  const c = corps[nom]; E = E.filter((e) => !c.clips[e.nom]); if (!E.length) return; const { clips, T } = squelette(c, c.sexe, c.z, E, c.T.length / NO / 12), N = new Uint16Array(c.T.length + T.length); N.set(c.T); N.set(T, c.T.length); c.T = N; Object.assign(c.clips, clips); c.os.value.dispose(); c.os.value = textureOs(N);
 }
 export async function chargeCorps() {
   await Promise.all(Object.keys(IP.corps).map(async (n) => {
-    const I = IP.corps[n], t = {}; for (const [k, [o, l, ty]] of Object.entries(I.tab)) t[k] = de(C[n], TYPES[ty], o, l); const z = ZOMBIES.includes(n), sexe = /Female/.test(n) ? 'f' : 'm', sq = squelette(I, sexe, z);
-    const [carte, relief] = await Promise.all([charge(C[n + '_t'], true, false), charge(C[n + '_n'], false, false)]); for (const x of [carte, relief]) x.flipY = true; corps[n] = { ...I, t, ...sq, z, mat: matiere(sq.os, carte, relief, z, I.ancres.tete.p[1] - .112), prof: profondeur(sq.os, carte), cache: new Map() };
+    const I = IP.corps[n], t = {}; for (const [k, [o, l, ty]] of Object.entries(I.tab)) t[k] = de(C[n], TYPES[ty], o, l); const z = ZOMBIES.includes(n), sexe = /Female/.test(n) ? 'f' : 'm', sq = squelette(I, sexe, z), os = { value: textureOs(sq.T) };
+    const [carte, relief] = await Promise.all([charge(C[n + '_t'], true, false), charge(C[n + '_n'], false, false)]); for (const x of [carte, relief]) x.flipY = true; corps[n] = { ...I, t, ...sq, os, sexe, z, mat: matiere(os, carte, relief, z, I.ancres.tete.p[1] - .112), prof: profondeur(os, carte), cache: new Map() }; if (z) ajouteGestes(n, [MORT]);
   }));
 }
 const DEFORME = `attribute vec4 jo,we,aA; attribute vec3 aB; uniform sampler2D osT;
@@ -37,7 +48,7 @@ const BRUIT = `float hq(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.
 function matiere(os, map, normalMap, z, oeil) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(.9, .9), roughness: .82, alphaTest: .42, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
-    s.uniforms.osT = { value: os };
+    s.uniforms.osT = os;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DEFORME}\nattribute vec4 aTeinte,acc; varying vec4 vTe,vAcc; varying vec3 vR;`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nosse(); objectNormal=vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal));')
       .replace('#include <begin_vertex>', 'vec4 pp=vec4(position,1.); vec3 transformed=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp)); vTe=aTeinte; vAcc=acc; vR=position;');
@@ -55,7 +66,7 @@ function matiere(os, map, normalMap, z, oeil) {
 }
 function profondeur(os, map) {
   const m = new THREE.MeshDepthMaterial({ map, alphaTest: .42, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => { s.uniforms.osT = { value: os }; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DEFORME}\nattribute vec4 acc; varying float vAc;`).replace('#include <begin_vertex>', 'osse(); vAc=acc.a; vec4 pp=vec4(position,1.); vec3 transformed=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp));'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAc;').replace('#include <map_fragment>', 'vec4 t=texture2D(map,vMapUv); diffuseColor.a=(vAc>.5||step(.5714,vMapUv.x)*step(vMapUv.y,.25)<.5)?1.:t.a;'); }; return m;
+  m.onBeforeCompile = (s) => { s.uniforms.osT = os; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DEFORME}\nattribute vec4 acc; varying float vAc;`).replace('#include <begin_vertex>', 'osse(); vAc=acc.a; vec4 pp=vec4(position,1.); vec3 transformed=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp));'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAc;').replace('#include <map_fragment>', 'vec4 t=texture2D(map,vMapUv); diffuseColor.a=(vAc>.5||step(.5714,vMapUv.x)*step(vMapUv.y,.25)<.5)?1.:t.a;'); }; return m;
 }
 
 /* ---------- Métier : des habits ordinaires, un seul signe, une teinte à peine marquée ---------- */
@@ -72,19 +83,38 @@ export const METIERS = {
 const ALBEDO = { bois: [.42, .3, .19], boisf: [.3, .22, .16], tole: [.42, .43, .43], rouille: [.36, .15, .08], peint: [.62, .5, .44], brique: [.4, .2, .14], beton: [.62, .58, .5], toile: [.62, .58, .5], peau: [.9, .88, .84], noir: [.02, .02, .02], lueur: [2.2, 1.35, .5], eclat: [1, 1, 1] };
 const lit = THREE.DataUtils.fromHalfFloat, borne = (v, a, b) => Math.max(a, Math.min(b, v)); function os0(c, clip, b) { const o = (c.clips[clip].l * NO + b) * 12, m = []; for (let i = 0; i < 12; i++) m.push(lit(c.T[o + i])); return m; }
 export const ROLES = { shaman: ['Chaman', 'Chamane', 'Chaman'], guide: ['Guide de l’Outre-Monde', 'Guide de l’Outre-Monde'], cata: ['Responsable de la Catapulte', 'Responsable de la Catapulte'] };
+/* Le dos : la mesure d'origine prenait les cheveux longs pour le dos, et le sac flottait derrière. Ici, surface du buste seul, sous les cheveux. */
+const BUSTE = ['Spine', 'Spine1', 'Spine2', 'L Clavicle', 'R Clavicle', 'Pelvis'].map((o) => IC.os.indexOf(o));
+function buste(c) {
+  if (c.buste) return c.buste; const T = c.t, V = []; for (let i = 0; i < T.pos.length / 3; i++) { if (T.uv[i * 2] / 65535 > .5714 && T.uv[i * 2 + 1] / 65535 < .25) continue; let g = 0; for (let k = 1; k < 4; k++) if (T.we[i * 4 + k] > T.we[i * 4 + g]) g = k; if (BUSTE.includes(T.jo[i * 4 + g])) V.push([T.pos[i * 3], T.pos[i * 3 + 1], T.pos[i * 3 + 2], i]); }
+  const y0 = c.ancres.dos.p[1], b = []; for (let h = -.42; h < -.08; h += .06) b.push(Math.min(...V.filter((v) => Math.abs(v[0]) < .13 && Math.abs(v[1] - y0 - h) < .04).map((v) => v[2]))); return c.buste = { V, y0, z: Math.min(...b.filter(Number.isFinite)) + .04 };
+}
+// Contour tendu (enveloppe convexe) d'une tranche du buste
+function tendu(P) { P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const f = (Q) => { const r = []; for (const p of Q) { while (r.length > 1 && (r.at(-1)[0] - r.at(-2)[0]) * (p[1] - r.at(-2)[1]) - (r.at(-1)[1] - r.at(-2)[1]) * (p[0] - r.at(-2)[0]) <= 0) r.pop(); r.push(p); } return r.slice(0, -1); }; return [...f(P), ...f([...P].reverse())]; }
+// Bretelles : du haut du sac, par-dessus l'épaule, devant la poitrine, puis sous le bras jusqu'au bas du sac. Elles suivent la peau du corps.
+function bretelles(c) {
+  if (c.bretelles) return c.bretelles; const { V, y0, z } = buste(c), pos = [], nor = [], src = [], idx = []; const rayon = (H, m, a) => { const d = [Math.cos(a), Math.sin(a)]; let t = 0; H.forEach((p, i) => { const q = H[(i + 1) % H.length], e = [q[0] - p[0], q[1] - p[1]], D = d[0] * e[1] - d[1] * e[0]; if (Math.abs(D) < 1e-9) return; const w = [p[0] - m[0], p[1] - m[1]], k = (w[0] * e[1] - w[1] * e[0]) / D, s = (w[0] * d[1] - w[1] * d[0]) / D; if (k > 0 && s >= -1e-6 && s <= 1 + 1e-6) t = Math.max(t, k); }); return [m[0] + d[0] * (t + .007), m[1] + d[1] * (t + .007), d]; };
+  for (const s of [-1, 1]) {
+    const X = s * .105, S = V.filter((v) => Math.abs(v[0] - X) < .03 && v[1] > y0 - .3).map((v) => [Math.max(v[2], z), v[1]]), H = tendu(S), my = y0 - .12, mz = (Math.min(...S.map((p) => p[0])) + Math.max(...S.map((p) => p[0]))) / 2, pts = [];
+    for (let k = 0; k <= 12; k++) { const a = Math.PI * (.93 - .98 * k / 12), [pz, py, d] = rayon(H, [mz, my], a); pts.push([[X, py, pz], [0, d[1], d[0]]]); }
+    const [, y1] = pts.at(-1)[0]; for (let k = 1; k <= 9; k++) { const u = k / 9, h = y1 - .17 * u, B = tendu(V.filter((v) => Math.abs(v[1] - h) < .035).map((v) => [v[0], Math.max(v[2], z)])), pz0 = pts[12][0][2], a0 = Math.atan2(pz0 - mz, X), a1 = Math.atan2(z - mz, X), r = s > 0 ? a0 + (a1 - a0) * u : a0 + ((a1 + 2 * Math.PI) % (2 * Math.PI) - a0) * u, [px, pz, d] = rayon(B, [0, mz], r); pts.push([[px, h, pz], [d[0], 0, d[1]]]); }
+    pts.forEach(([p, n], i) => { const f = Math.min(1, Math.max(0, (i - 10) / 4)), g = [Math.cos(f * 1.57), Math.sin(f * 1.57) * s, 0]; for (const e of [-1, 1]) { const w = p.map((v, r) => v + g[r] * e * .021); let m = 0, b = 9; for (const v of V) { const q = (v[0] - w[0]) ** 2 + (v[1] - w[1]) ** 2 + (v[2] - w[2]) ** 2; if (q < b) { b = q; m = v[3]; } } pos.push(w); nor.push(n); src.push(m); } if (i) { const o = pos.length - 4; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o, o + 2, o + 1, o + 1, o + 2, o + 3); } });
+  } return c.bretelles = { pos, nor, src, idx };
+}
 export function habille(nom, metier = null, mode = 'porte', role = '') {
   const c = corps[nom], cle = [metier, mode, role].join(); if (c.cache.has(cle)) return c.cache.get(cle); const T = c.t, W = METIERS[metier] || { porte: [] }; let equip = mode === 'travail' && W.outil ? W.outil : mode === 'veille' ? [lanceA, ...W.porte.filter((e) => e[1] !== 'bras')] : W.porte; if (role === 'shaman') equip = [...equip.filter((e) => e[1] !== 'torse'), ['amulettes', 'torse']];
-  const n = T.pos.length / 3, L = equip.flatMap(([p, a, g]) => pieces['acc_' + p].map((x) => ({ ...x, a, ref: g, p0: p }))), ns = n + L.reduce((s, x) => s + x.g.attributes.position.count, 0), pos = new Float32Array(ns * 3), nor = new Float32Array(ns * 3), uv = new Float32Array(ns * 2), jo = new Uint8Array(ns * 4), we = new Uint8Array(ns * 4), acc = new Float32Array(ns * 4), idx = Array.from(T.idx);
+  const B = equip.some((e) => e[1] === 'dos') ? bretelles(c) : null, n = T.pos.length / 3, L = equip.flatMap(([p, a, g]) => pieces['acc_' + p].map((x) => ({ ...x, a, ref: g, p0: p }))), ns = n + (B ? B.pos.length : 0) + L.reduce((s, x) => s + x.g.attributes.position.count, 0), pos = new Float32Array(ns * 3), nor = new Float32Array(ns * 3), uv = new Float32Array(ns * 2), jo = new Uint8Array(ns * 4), we = new Uint8Array(ns * 4), acc = new Float32Array(ns * 4), idx = Array.from(T.idx);
   pos.set(T.pos); for (let i = 0; i < T.nor.length; i++) nor[i] = T.nor[i] / 127; for (let i = 0; i < T.uv.length; i++) uv[i] = T.uv[i] / 65535; jo.set(T.jo); we.set(T.we); let o = n;
   for (const { g, n: mat, a, ref, p0 } of L) {
     const A = c.ancres[a], P = g.attributes.position, N = g.attributes.normal, K = g.attributes.color, al = ALBEDO[mat], s = [1, 1, 1]; if (a === 'torse') { s[0] = borne(A.d[0] / .165, .85, 1.25) * 1.03; s[2] = borne(A.d[1] / .115, .9, 1.5) * 1.04; } else if (a === 'taille') { s[0] = borne(A.d[0] / .16, .7, 1.35) * .985; s[2] = borne(A.d[1] / .115, .7, 1.5) * .985; } else if (p0 === 'bouclier') s[0] = s[1] = s[2] = .72;
-    const m = ref ? os0(c, ref, A.os) : null, j = A.p, jm = m && [0, 1, 2].map((r) => m[r * 4] * j[0] + m[r * 4 + 1] * j[1] + m[r * 4 + 2] * j[2] + m[r * 4 + 3]);
+    const m = ref ? os0(c, ref, A.os) : null, j = A.p, zd = a === 'dos' ? buste(c).z - j[2] : 0, jm = m && [0, 1, 2].map((r) => m[r * 4] * j[0] + m[r * 4 + 1] * j[1] + m[r * 4 + 2] * j[2] + m[r * 4 + 3]);
     for (let i = 0; i < P.count; i++) {
       let p = [P.getX(i) * s[0], P.getY(i) * s[1], P.getZ(i) * s[2]], q = [N.getX(i), N.getY(i), N.getZ(i)];
-      if (m) { const d = p.map((v, r) => v + jm[r] - m[r * 4 + 3]); p = [0, 1, 2].map((k) => m[k] * d[0] + m[4 + k] * d[1] + m[8 + k] * d[2]); q = [0, 1, 2].map((k) => m[k] * q[0] + m[4 + k] * q[1] + m[8 + k] * q[2]); } else p = p.map((v, r) => v + j[r]);
+      if (m) { const d = p.map((v, r) => v + jm[r] - m[r * 4 + 3]); p = [0, 1, 2].map((k) => m[k] * d[0] + m[4 + k] * d[1] + m[8 + k] * d[2]); q = [0, 1, 2].map((k) => m[k] * q[0] + m[4 + k] * q[1] + m[8 + k] * q[2]); } else p = p.map((v, r) => v + j[r] + (r === 2 ? zd : 0));
       pos.set(p, (o + i) * 3); nor.set(q, (o + i) * 3); jo[(o + i) * 4] = A.os; we[(o + i) * 4] = 255; const cl = K ? [K.getX(i), K.getY(i), K.getZ(i)] : [1, 1, 1]; acc.set([cl[0] * al[0], cl[1] * al[1], cl[2] * al[2], 1], (o + i) * 4);
     } for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + o); o += P.count;
   }
+  if (B) { B.pos.forEach((p, i) => { pos.set(p, (o + i) * 3); nor.set(B.nor[i], (o + i) * 3); for (let k = 0; k < 4; k++) { jo[(o + i) * 4 + k] = T.jo[B.src[i] * 4 + k]; we[(o + i) * 4 + k] = T.we[B.src[i] * 4 + k]; } acc.set([.075, .042, .022, 1], (o + i) * 4); }); for (const i of B.idx) idx.push(i + o); }
   const G = { index: new THREE.BufferAttribute(new Uint16Array(idx), 1), position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 3), uv: new THREE.BufferAttribute(uv, 2), jo: new THREE.BufferAttribute(jo, 4), we: new THREE.BufferAttribute(we, 4, true), acc: new THREE.BufferAttribute(acc, 4) }; c.cache.set(cle, G); return G;
 }
 const boule = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.1);
@@ -99,22 +129,9 @@ export class Troupe {
   anime(i, clip, s, clip2 = clip, s2 = s, mix = 0) { this.a.aA.setXYZW(i, ...this.ligne(clip, s), mix); this.a.aB.setXYZ(i, ...this.ligne(clip2, s2)); this.a.aA.needsUpdate = this.a.aB.needsUpdate = true; }
 }
 
-/* ---------- Le bichon ---------- */
-export class Chien {
-  constructor() {
-    this.g = new THREE.Group(); this.u = { t: { value: 0 }, v: { value: 0 } };
-    for (const { g, n } of pieces.chien) { const m = new THREE.MeshStandardMaterial(n === 'peau' ? { color: '#cdc6ba', vertexColors: true, roughness: .95, side: THREE.DoubleSide } : n === 'noir' ? { color: '#0a0806', roughness: .3 } : { vertexColors: true, roughness: .7 }); m.onBeforeCompile = (s) => { s.uniforms.t = this.u.t; s.uniforms.v = this.u.v; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t,v;').replace('#include <begin_vertex>', `vec3 transformed=position; { float ja=smoothstep(.2,.02,position.y), sg=sign(position.x)*sign(position.z); transformed.z+=sin(t*13.+(sg>0.?0.:3.14))*ja*.07*v; transformed.y+=abs(sin(t*13.))*.018*v; float qu=smoothstep(-.19,-.27,position.z)*step(.24,position.y); transformed.x+=sin(t*(9.+v*4.))*qu*.07; float te=smoothstep(.12,.24,position.z)*step(.27,position.y); transformed.y+=sin(t*1.7)*te*.012; transformed.x+=sin(t*.9)*te*.02; }`); }; const k = new THREE.Mesh(g, m); k.castShadow = k.receiveShadow = true; this.g.add(k); }
-    this.g.scale.setScalar(.95); scene.add(this.g); this.p = new THREE.Vector3(); this.ry = 0;
-  }
-  suis(x, y, z, ry, dt, t, libre) {
-    const dx = x - this.p.x, dz = z - this.p.z, d = Math.hypot(dx, dz); if (!this.la || d > 12) { this.p.set(x, y, z); this.ry = ry; this.la = true; } const v = d > .12 ? Math.min(3.2, d * 2.4) : 0; if (v) { this.p.x += dx / d * v * dt; this.p.z += dz / d * v * dt; } this.p.y = y; const but = v > .25 ? Math.atan2(dx, dz) : ry; let e = but - this.ry; e = Math.atan2(Math.sin(e), Math.cos(e)); this.ry += e * Math.min(1, dt * 7);
-    this.u.t.value = t + (libre || 0); this.u.v.value += ((v > .25 ? 1 : 0) - this.u.v.value) * Math.min(1, dt * 6); this.g.position.copy(this.p); this.g.rotation.y = this.ry;
-  }
-}
-
 /* ---------- Surbrillance d'un personnage survolé ---------- */
 const halos = new Map(), teinteH = { value: 0 };
 export function haloCorps(T, fort) {
-  if (!halos.has(T.nom)) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { osT: { value: T.c.os }, k: teinteH }, vertexShader: `${DEFORME} varying vec3 n,v; void main(){ osse(); vec4 pp=vec4(position,1.); vec3 p=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp)), q=vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal)); vec4 e=modelViewMatrix*vec4(p+q*.004,1.); n=normalMatrix*q; v=-e.xyz; gl_Position=projectionMatrix*e; }`, fragmentShader: 'varying vec3 n,v; uniform float k; void main(){ float f=1.-abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.38)*(.07+.5*f*f)*k,1.); }' }); halos.set(T.nom, new THREE.Mesh(new THREE.BufferGeometry(), m)); halos.get(T.nom).frustumCulled = false; }
+  if (!halos.has(T.nom)) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { osT: T.c.os, k: teinteH }, vertexShader: `${DEFORME} varying vec3 n,v; void main(){ osse(); vec4 pp=vec4(position,1.); vec3 p=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp)), q=vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal)); vec4 e=modelViewMatrix*vec4(p+q*.004,1.); n=normalMatrix*q; v=-e.xyz; gl_Position=projectionMatrix*e; }`, fragmentShader: 'varying vec3 n,v; uniform float k; void main(){ float f=1.-abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.38)*(.07+.5*f*f)*k,1.); }' }); halos.set(T.nom, new THREE.Mesh(new THREE.BufferGeometry(), m)); halos.get(T.nom).frustumCulled = false; }
   const o = halos.get(T.nom); teinteH.value = fort; o.geometry = T.m.geometry; o.position.copy(T.m.position); o.rotation.copy(T.m.rotation); o.scale.copy(T.m.scale); return o;
 }

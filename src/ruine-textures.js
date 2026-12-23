@@ -1,0 +1,17 @@
+export { default as carreau_d } from '../assets/textures/ruine_carreau_d.webp';
+export { default as carreau_n } from '../assets/textures/ruine_carreau_n.webp';
+export { default as faience_d } from '../assets/textures/ruine_faience_d.webp';
+export { default as faience_n } from '../assets/textures/ruine_faience_n.webp';
+export { default as platre_d } from '../assets/textures/ruine_platre_d.webp';
+export { default as platre_n } from '../assets/textures/ruine_platre_n.webp';
+export { default as damier_d } from '../assets/textures/ruine_damier_d.webp';
+export { default as damier_n } from '../assets/textures/ruine_damier_n.webp';
+export { default as papier_d } from '../assets/textures/ruine_papier_d.webp';
+export { default as papier_n } from '../assets/textures/ruine_papier_n.webp';
+export { default as moquette_d } from '../assets/textures/ruine_moquette_d.webp';
+export { default as moquette_n } from '../assets/textures/ruine_moquette_n.webp';
+export { default as beton_d } from '../assets/textures/ruine_beton_d.webp';
+export { default as beton_n } from '../assets/textures/ruine_beton_n.webp';
+export { default as orange_d } from '../assets/textures/ruine_orange_d.webp';
+export { default as orange_n } from '../assets/textures/ruine_orange_n.webp';
+export { default as taches } from '../assets/textures/ruine_taches.webp';

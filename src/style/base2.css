@@ -1,3 +1,5 @@
+@font-face { font-family: Rye; src: url(../../assets/polices/Rye-Regular.ttf) format("truetype"); }
+@font-face { font-family: "Special Elite"; src: url(../../assets/polices/SpecialElite-Regular.ttf) format("truetype"); }
 @font-face { font-family: Nunito; font-weight: 400; src: url(../../assets/jeu/divers/nunito-v24-latin-ext_latin-regular.woff2) format("woff2"); }
 @font-face { font-family: Nunito; font-weight: 700; src: url(../../assets/jeu/divers/nunito-v24-latin-ext_latin-700.woff2) format("woff2"); }
 /* Couleurs, cadre et boutons repris du thème du jeu (theme.less). */

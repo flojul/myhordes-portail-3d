@@ -1,6 +1,6 @@
 // npm run extension : construit le portail puis prépare extension-essai/ (pour les tests). npm run livre : la même chose dans extension-prete/, le dossier chargé dans le navigateur
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync, statSync } from 'node:fs'; import { build } from 'esbuild';
-const D = process.argv[2] || 'extension-essai', o = { bundle: true, minify: true, write: false, charset: 'utf8', target: 'es2022', loader: { '.woff2': 'dataurl', '.gif': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' } }, fait = async (f) => (await build({ ...o, entryPoints: [f] })).outputFiles[0].text;
+const D = process.argv[2] || 'extension-essai', o = { bundle: true, minify: true, write: false, charset: 'utf8', target: 'es2022', loader: { '.woff2': 'dataurl', '.ttf': 'dataurl', '.gif': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' } }, fait = async (f) => (await build({ ...o, entryPoints: [f] })).outputFiles[0].text;
 rmSync(D, { recursive: true, force: true }); mkdirSync(D + '/portail', { recursive: true }); cpSync('extension', D, { recursive: true });
 for (const f of ['portail.js', 'portail.css']) cpSync('site/' + f, `${D}/portail/${f}`); for (const f of ['LICENSE', 'LICENCES']) cpSync(f, `${D}/${f}`, { recursive: true });
 writeFileSync(D + '/portail/attente.js', await fait('src/attente.js')); writeFileSync(D + '/portail/attente.css', await fait('src/style/attente.css'));

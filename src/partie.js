@@ -5,11 +5,12 @@ import { J, T, O, CH, carte, cle, banque, citoyens, hache } from './jeu.js';
 import D from './jeu.json';
 import { G } from './images.js';
 import { nommeVille } from './donnees.js';
+import { DEHORS, lisDehors, villeAffichee } from './dehors.js';
 const mode = document.querySelector('meta[name="partie"]')?.content; export const REEL = { actif: !!mode, extension: mode === 'extension', nom: '', requetes: 0, durees: [] };
 
 /* ---------- Extension : le portail vit dans un cadre au-dessus de la page du jeu et passe par son pont (extension/pont.js) ---------- */
 const JEU = REEL.extension ? location.ancestorOrigins?.[0] || new URL(document.referrer).origin : '', demandes = new Map(); let numero = 0;
-if (REEL.extension) addEventListener('message', (e) => { if (e.source !== parent || e.origin !== JEU || e.data?.portail3d !== 1) return; if (e.data.id) { demandes.get(e.data.id)?.(e.data); demandes.delete(e.data.id); } else if (e.data.quoi === 'change') change(e.data); else REEL.recu?.(e.data); });
+if (REEL.extension) addEventListener('message', (e) => { if (e.source !== parent || e.origin !== JEU || e.data?.portail3d !== 1) return; if (e.data.id) { demandes.get(e.data.id)?.(e.data); demandes.delete(e.data.id); } else if (e.data.quoi === 'change') change(e.data); else if (e.data.quoi === 'explore') REEL.image?.(e.data); else if (e.data.quoi === 'sexe') retientSexe(+e.data.visite, e.data.sexe); else REEL.recu?.(e.data); });
 export const auPont = (m) => new Promise((f) => { const id = ++numero; demandes.set(id, f); parent.postMessage({ portail3d: 1, id, ...m }, JEU); });
 export const signale = (m) => { if (REEL.extension) parent.postMessage({ portail3d: 1, ...m }, JEU); };
 const image = (u) => (JEU && u ? new URL(u, JEU).href : u);
@@ -25,6 +26,15 @@ function carteAffichee(d) {
     if (ruine) o.r = { n: txt(d.getElementById(z.getAttribute('aria-describedby'))?.querySelector('.cell.rw-12.bold')), b: c.contains('buried') }; zones.push(o);
   } return { geo, zones };
 }
+// La carte telle que le jeu la donne. Une case déjà connue garde son objet : ses zombies et ses corps y sont attachés.
+function poseCarte(r) {
+  const g = r.geo, Z = new Map(r.zones.map((z) => [cle(z.x, z.y), z])); REEL.geo = g; const B = new Map(D.batiments.map((b) => [plat(b.n), b])), m = new Map(M.BATS.map((b) => [plat(b[2]), b[3]]));
+  for (let y = g.y0; y <= g.y1; y++) for (let x = g.x0; x <= g.x1; x++) {
+    const z = Z.get(cle(x, y)), n = z?.r && (x || y) ? z.r.n : '', b = n && (B.get(plat(n)) || { n, i: '', de: 0, a: 0, x: z.r.e ? 1 : 0, q: '', o: [] });
+    const av = carte.get(cle(x, y)), n0 = { x, y, z: z?.z ?? [0, 2, 4, 8, 12][z?.d] ?? 0, exact: z?.z != null || (!x && !y), danger: z?.d, etat: z ? z.t ? 'vue' : 'passee' : 'inconnue', epuise: z?.tg === 5, bat: b ? { ...b, m: m.get(plat(n)) || 'r_maison', sable: z.r.b ? 1 : 0, vide: false } : null, marque: z?.tg && z.tg !== 5 ? M.MARQUES[1] : '' }; if (av) Object.assign(av, n0); else carte.set(cle(x, y), { ...n0, morts: 0, fouilles: 0, sol: [], camp: 0, chat: [], fouilleA: -99 });
+  }
+  if (!carte.has('0,0')) carte.set('0,0', { x: 0, y: 0, z: 0, etat: 'vue', sol: [], chat: [], marque: '', bat: null });
+}
 const CACHE = 'portail3d.partie', garde = (() => { try { return JSON.parse(localStorage.getItem(CACHE)) || {}; } catch { return {}; } })(), retiens = () => { try { localStorage.setItem(CACHE, JSON.stringify(garde)); } catch { /* sans mémoire, on relira */ } };
 let pour = 'chargement', file = 0; const attente = [];
 async function lit(chemin, page) {                // trois lectures à la fois au plus
@@ -39,13 +49,15 @@ const plat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/
 const parIcone = new Map(Object.entries(O).map(([k, d]) => [d.i, k])), icone = (u) => decodeURIComponent(u).match(/\/(?:item\/item_|building\/|ruin\/|status\/|roles\/|professions\/|home\/)([^/]+?)(?:\.[0-9a-f]{8})?\.\w+$/)?.[1] || '';
 const cleObjet = (i, n, url) => { let k = parIcone.get(i); if (!k) { k = i + '_#00'; O[k] = { n: n || i, i, c: 'Misc', l: 0, d: 0 }; parIcone.set(i, k); } if (url && !G['o_' + i]) G['o_' + i] = image(url); return k.replace('_#00', ''); };
 async function noms(genre, ids) {
-  const C = (garde[genre] ||= {}), M0 = [...new Set(ids)].filter((i) => !C[i]); if (M0.length) { const r = await json(`data/${genre}?ids=${M0.join(',')}`); for (const x of r.data) C[x.id] = genre === 'items' ? [x.name, icone(x.icon), x.icon, x.heavy] : [x.name, x.identifier, x.icon, x.defense]; retiens(); } return C;
+  const C = (garde[genre] ||= {}), M0 = [...new Set(ids)].filter((i) => !C[i]); if (M0.length) { const r = await json(`data/${genre}?ids=${M0.join(',')}`); for (const x of r.data) C[x.id] = genre === 'items' ? [x.name, icone(x.icon), x.icon, x.heavy, x.desc] : [x.name, x.identifier, x.icon, x.defense]; retiens(); } return C;
 }
-async function inventaire(id, L, max) { if (!id) return; const r = await json('inventory/' + id), I = [...(r.items || []), ...(r.categories || []).flatMap((c) => c.items)], N = await noms('items', I.map((x) => x.p)); L.length = 0; for (const x of I) { const [n, i, u] = N[x.p]; M.ajoute(L, cleObjet(i, n, u), x.c); } if (max && r.size) J[max] = r.size; }
+async function inventaire(id, L, max) { if (!id) return; const r = await json('inventory/' + id), I = [...(r.items || []), ...(r.categories || []).flatMap((c) => c.items)], N = await noms('items', I.map((x) => x.p)); L.length = 0; for (const x of I) { const [n, i, u, , q] = N[x.p], k = cleObjet(i, n, u); if (q) (O[k] || O[k + '_#00']).q = q; M.ajoute(L, k, x.c); } if (max && r.size) J[max] = r.size; }
 
 /* ---------- Lectures ---------- */
 const ids = { sac: 0, coffre: 0 };
-function entete(d) { if (!d.querySelector('ul.status')) return; const b = d.querySelector('ul.ap b[data-value]'); if (b) { J.pa = +b.dataset.value; J.paMax = nb(txt(b.parentNode.querySelector('em'))) || 6; } const s = d.querySelector('#header-rucksack-items'); if (s) ids.sac = +s.dataset.id; const E = [...d.querySelectorAll('ul.status li.status > img')].filter((i) => !/ghoul/i.test(i.getAttribute('src'))), S = E.map((i) => icone(i.getAttribute('src'))); J.etats = E.map((i) => [image(i.getAttribute('src')), i.alt]); J.terreur = S.includes('status_terror'); J.ivre = S.includes('status_drunk') || S.includes('status_hungover'); J.bu = S.includes('status_hasdrunk'); J.mange = S.includes('status_haseaten'); J.blesse = S.some((x) => x.startsWith('status_wound')); }
+function entete(d) { if (!d.querySelector('ul.status')) return; const b = d.querySelector('ul.ap b[data-value]'); if (b) { J.pa = +b.dataset.value; J.paMax = nb(txt(b.parentNode.querySelector('em'))) || 6; } const s = d.querySelector('#header-rucksack-items'); if (s) ids.sac = +s.dataset.id; const E = [...d.querySelectorAll('ul.status li.status > img:not(.alt-hunger-bar)')], S = E.map((i) => icone(i.getAttribute('src'))); const tip = (e) => { const t = e?.querySelector('.tooltip') || (e?.getAttribute('aria-describedby') && d.getElementById(e.getAttribute('aria-describedby'))); if (!t || !txt(t)) return ''; const c = t.cloneNode(true); c.querySelectorAll('.alt-hunger-bar').forEach((q) => q.remove()); return c.innerHTML; };
+  // Goule : sa propre faim, comme dans le bandeau du jeu. Affichée à l'écran, jamais gardée ni envoyée.
+  const g = d.querySelector('ul.status li.status-ghoul'), gb = g?.querySelector('.ghoul-hunger-bar'), gm = g?.querySelector('.ghoul-message'), nom = g && [...g.childNodes].find((x) => x.nodeType === 3 && x.textContent.trim()); J.faim = gb ? { v: Math.min(100, nb(gb.getAttribute('style')) || 0), mort: txt(gm), nom: nom?.textContent.trim() || 'Voracité :', aide: tip(g), alerte: gm && image(gm.querySelector('img').getAttribute('src')) } : null; J.etats = E.map((i) => [image(i.getAttribute('src')), i.alt, tip(i.closest('li')), icone(i.getAttribute('src'))]); J.bullePA = tip(b?.closest('.link')); J.points = ['bp', 'pm', 'sp'].flatMap((c) => { const u = d.querySelector(`.ulcont ul.${c}`), v = u?.querySelector('b[data-value]'); return v ? [[c, +v.dataset.value, nb(txt(u.querySelector('em'))), tip(u.parentNode)]] : []; }); J.terreur = S.includes('status_terror'); J.ivre = S.includes('status_drunk') || S.includes('status_hungover'); J.bu = S.includes('status_hasdrunk'); J.mange = S.includes('status_haseaten'); J.blesse = +(S.find((x) => /^status_wound\d/.test(x))?.slice(12, 13) || 0); }
 const LIT = {
   async ville() {
     const d = await page('dashboard'); entete(d); const h = d.querySelector('.town-header'); if (h) { nommeVille(REEL.nom = txt(h.querySelector('b'))); J.jour = nb(txt(h.querySelector(':scope > span'))) || J.jour; }
@@ -73,30 +85,27 @@ const LIT = {
       for (const i of u.querySelector('.tooltip ul.inventory')?.querySelectorAll('li.item img') || e.querySelectorAll('ul.inventory li.item img')) M.ajoute(c.coffre, cleObjet(icone(i.getAttribute('src')), i.alt, i.getAttribute('src'))); L.push(c);
     } return L;
   },
-  async chantiers() {
-    const r = await json('town/core/building/list'), L = Object.values(r.buildings || {}), N = await noms('buildings', L.map((b) => b.p)), P = new Map(CH.map((k) => [plat(k.n), k])), I = new Map(CH.map((k) => [k.i, k])); REEL.inconnus = [];
+  async chantiers(memoire) {
+    const L = memoire || Object.values((await json('town/core/building/list')).buildings || {}), N = await noms('buildings', L.map((b) => b.p)), P = new Map(CH.map((k) => [plat(k.n), k])), I = new Map(CH.map((k) => [k.i, k])); REEL.inconnus = [];
     CH.forEach((k) => { k.fait = 0; k.connu = false; k.plan ||= 1; k.niv = 0; k.reco = 0; k.votes = 0; });
-    for (const b of L) { const [n, i] = N[b.p], k = P.get(plat(n)) || I.get(i); if (!k) { REEL.inconnus.push(n); continue; } k.connu = true; k.jeu = b.i; k.niv = b.l; if (b.c) k.fait = k.pa; else { k.pa = b.a[1]; k.fait = b.a[0]; } if (b.v) k.reco = 1; }
+    for (const b of L) { const [n, i] = N[b.p], k = P.get(plat(n)) || I.get(i); if (!k) { REEL.inconnus.push(n); continue; } k.connu = true; k.jeu = b.i; k.niv = b.l; if (b.c) k.fait = k.pa; else { k.pa = b.a[1]; k.fait = b.a[0]; } if (b.v) k.reco = 1; } listeCh = L;
   },
   async banque() { garde.banque ||= {}; const v = REEL.nom; if (!garde.banque[v]) { const d = await page('bank'); garde.banque[v] = +d.querySelector('[data-inventory-b-type="bank"]')?.dataset.inventoryBId; retiens(); } await inventaire(garde.banque[v], banque); },
   async porte() { const d = await page('door'); entete(d); const t = txt(d.body); T.porte = /Portes ouvertes/i.test(t) ? 1 : 0; },
-  async carte() {
-    const r = REEL.extension ? carteAffichee(affiche('door') || (await visite('door'), vue.d)) : await json('map/satellite/map'), g = r.geo, Z = new Map(r.zones.map((z) => [cle(z.x, z.y), z])); carte.clear(); REEL.geo = g; const B = new Map(D.batiments.map((b) => [plat(b.n), b])), m = new Map(M.BATS.map((b) => [plat(b[2]), b[3]]));
-    for (let y = g.y0; y <= g.y1; y++) for (let x = g.x0; x <= g.x1; x++) {
-      const z = Z.get(cle(x, y)), n = z?.r && (x || y) ? z.r.n : '', b = n && (B.get(plat(n)) || { n, i: '', de: 0, a: 0, x: z.r.e ? 1 : 0, q: '', o: [] });
-      carte.set(cle(x, y), { x, y, z: z?.z ?? [0, 2, 4, 8, 12][z?.d] ?? 0, exact: z?.z != null || (!x && !y), danger: z?.d, morts: 0, etat: z ? z.t ? 'vue' : 'passee' : 'inconnue', epuise: z?.tg === 5, fouilles: 0, bat: b ? { ...b, m: m.get(plat(n)) || 'r_maison', sable: z.r.b ? 1 : 0, vide: false } : null, sol: [], marque: z?.tg && z.tg !== 5 ? M.MARQUES[1] : '', camp: 0, chat: [], fouilleA: -99 });
-    }
-    if (!carte.has('0,0')) carte.set('0,0', { x: 0, y: 0, z: 0, etat: 'vue', sol: [], chat: [], marque: '', bat: null });
-  },
+  async carte() { poseCarte(REEL.extension ? carteAffichee(affiche('door') || (await visite('door'), vue.d)) : await json('map/satellite/map')); },
   async registre() {
     if (REEL.extension) { const d = affiche(), g = GENRE[vue?.lieu]; if (!d || !g) return; const L = [...d.querySelectorAll('hordes-log .log-entry')].map((e) => ({ h: txt(e.querySelector('.log-part-time')), g, t: e.querySelector('.log-part-entry-hidden') ? 'Entrée raturée.' : txt(e.querySelector('.container')) })), R = [...M.REG.filter((e) => e.g !== g), ...L.reverse()].sort((a, b) => a.h.localeCompare(b.h)); M.REG.splice(0, M.REG.length, ...R); return; }
     const r = await json('log/town'), g = { 1: 'citoyens', 2: 'banque', 4: 'chantier', 5: 'atelier', 6: 'porte', 7: 'puits', 9: 'nuit', 10: 'maison' }, d = document.createElement('div'); M.REG.length = 0; for (const e of [...r.entries].reverse()) { d.innerHTML = ''; const x = new DOMParser().parseFromString(e.text || '', 'text/html'); if (e.day === J.jour) M.REG.push({ h: e.timestring, g: g[e.type] || 'citoyens', t: e.hidden ? 'Entrée raturée.' : txt(x.body) }); } },
 };
-let derniers = [];
+let derniers = [], listeCh = [];
 function installe(L) {                        // garde place, visage et animation de chacun ; ne change que ce que le jeu dit
   derniers = L; for (const c of citoyens) { const n = L.find((x) => x.id === c.jeu); if (!n) continue; const { id: _, moi: __, pseudo, ...r } = n; Object.assign(c, r, { cause: '', deco: 0 }); }
 }
-export function peupleReel(slots) { derniers.sort((a, b) => b.moi - a.moi || a.id - b.id).slice(0, slots.length).forEach((n, i) => { const { id, moi, pseudo, ...r } = n; citoyens.push({ ...slots[(i * 11 + 3) % slots.length], id: i, jeu: id, nom: moi ? 'Vous' : pseudo, pseudo, sexe: hache(pseudo) & 1 ? 'f' : 'm', niveau: 1, veille: false, ruine: n.vivant ? '' : 'b', cause: '', plaintes: 0, blesse: false, deco: 0, ...r }); }); }
+// Homme ou femme : réglé par chacun dans son compte. Inconnu, il reste tiré du pseudo (toujours le même pour un même joueur).
+const sexes = (garde.sexes ||= {}), sexeDe = (n) => (n.moi ? garde.sexeMoi?.s : sexes[n.visite || n.id]) || (hache(n.pseudo) & 1 ? 'f' : 'm');
+function retientSexe(id, s) { if (!id || !/^[mf]$/.test(s) || sexes[id] === s) return; sexes[id] = s; retiens(); const c = citoyens.find((q) => (q.visite || q.jeu) === id); if (c && c.sexe !== s) REEL.change(c, s); }
+export async function lisMonSexe() { const g = garde.sexeMoi, c = citoyens.find((q) => q.nom === 'Vous'); if (!REEL.extension || !c || (g && g.p === c.pseudo && Date.now() - g.t < 6048e5)) return; const r = await auPont({ quoi: 'pronom' }); if (r.statut !== 200) return; garde.sexeMoi = { s: r.sexe, p: c.pseudo, t: Date.now() }; retiens(); if (r.sexe && c.sexe !== r.sexe) REEL.change(c, r.sexe); }      // une lecture par semaine au plus
+export function peupleReel(slots) { derniers.sort((a, b) => b.moi - a.moi || a.id - b.id).slice(0, slots.length).forEach((n, i) => { const { id, moi, pseudo, ...r } = n; citoyens.push({ ...slots[(i * 11 + 3) % slots.length], id: i, jeu: id, nom: moi ? 'Vous' : pseudo, pseudo, sexe: sexeDe(n), niveau: 1, veille: false, ruine: n.vivant ? '' : 'b', cause: '', plaintes: 0, blesse: false, deco: 0, ...r }); }); }
 
 /* ---------- Chargement, puis relectures ---------- */
 export async function charge() { try { await chargeTout(); } catch (e) { console.info(e.message); throw new Error([403, 409].includes(e.statut) ? 'Le jeu ne donne pas accès à la ville : votre citoyen est peut-être dehors, mort, sans ville, ou la gazette du matin n’est pas encore lue. Ouvrez la page du jeu.' : 'Le jeu ne répond pas. Réessayez plus tard.'); } }
@@ -105,7 +114,43 @@ async function chargeTout() {
   // Seulement ce que la ville 3D montre ; le coffre, le registre et le reste attendent qu'on ouvre leur page.
   // La carte, comme dans le jeu, n'est lue qu'en ouvrant la porte ou la carte.
   if (REEL.extension) M.REG.length = 0; const t0 = performance.now(), mesure = (k) => { const t = performance.now(); return lecture(k).then((r) => { REEL.durees.push([k, Math.round(performance.now() - t)]); return r; }, (e) => { REEL.durees.push([k, Math.round(performance.now() - t), e.statut || e.message]); throw e; }); };
-  pour = 'ouverture'; await mesure('ville'); if (REEL.extension) { carte.clear(); carte.set('0,0', { x: 0, y: 0, z: 0, etat: 'vue', sol: [], chat: [], marque: '', bat: null }); } derniers = (await Promise.all([mesure('citoyens'), mesure('chantiers'), mesure('sac'), mesure('banque'), REEL.extension || mesure('carte'), REEL.portes || mesure('porte')]))[0]; REEL.durees.push(['total', Math.round(performance.now() - t0)]); const d = new Date(); J.heure = d.getHours() + d.getMinutes() / 60; pour = 'autre';
+  if (REEL.extension) { const p = await auPont({ quoi: 'ici' }); REEL.ouvertDedans = EXPLORE.test(p.chemin || ''); if (DEHORS.test(p.chemin || '') || REEL.ouvertDedans) return chargeDehors(new DOMParser().parseFromString(p.corps, 'text/html')); if (p.corps) noteVille(new DOMParser().parseFromString(p.corps, 'text/html')); }
+  // Sans la ville ni ses citoyens, rien à montrer ; le reste peut manquer : il sera relu en ouvrant son lieu
+  const manque = [], sansFaute = (k, vide) => mesure(k).catch((e) => { if ([403, 409].includes(e.statut)) throw e; console.info(e.message); vide(); manque.push(k); });
+  pour = 'ouverture'; await mesure('ville'); { carte.clear(); carte.set('0,0', { x: 0, y: 0, z: 0, etat: 'vue', sol: [], chat: [], marque: '', bat: null }); } derniers = (await Promise.all([mesure('citoyens'), sansFaute('chantiers', videChantiers), sansFaute('sac', () => { J.sac.length = 0; }), sansFaute('banque', () => { banque.length = 0; }), REEL.extension || mesure('carte'), REEL.portes || sansFaute('porte', () => {})]))[0]; REEL.manque = manque; REEL.durees.push(['total', Math.round(performance.now() - t0)]); const d = new Date(); J.heure = d.getHours() + d.getMinutes() / 60; pour = 'autre'; if (!manque.length) retiensVille();
+}
+/* ---------- Dehors : la case, telle que la page du jeu l'affiche. Aucune requête : tout est déjà à l'écran ---------- */
+// Dehors, le jeu ne donne plus la ville. On garde donc, dans ce navigateur seulement, la dernière vue : maisons, chantiers, banque.
+const videChantiers = () => { CH.forEach((k) => { k.fait = 0; k.connu = false; k.niv = 0; k.reco = 0; k.votes = 0; }); REEL.inconnus = []; };
+let ville = null; const noteVille = (d) => { ville = villeAffichee(d) || ville; return ville; };
+const retiensVille = () => { if (!REEL.extension || !ville || !derniers.length) return; garde.ville = { id: ville.id, nom: REEL.nom, jour: J.jour, t: Date.now(), gens: derniers.map(({ coffre, ...c }) => c), chantiers: listeCh.map(({ p, l, c, a, v }) => ({ p, l, c, a, v })), banque: [...banque], T: { defense: T.defense, porte: T.porte, eau: T.eau } }; retiens(); };
+async function chargeDehors(d) {
+  noteVille(d); const g = garde.ville?.id === ville?.id ? garde.ville : null, date = new Date(); J.heure = date.getHours() + date.getMinutes() / 60; carte.clear(); banque.length = 0; T.attaque = [0, 0]; T.estimations = 0; REEL.portes = true;
+  nommeVille(REEL.nom = ville?.nom || g?.nom || ''); if (g) { Object.assign(T, g.T); banque.push(...g.banque.filter(([k]) => O[k] || O[k + '_#00'])); derniers = g.gens.map((c) => ({ ...c, coffre: [] })); await LIT.chantiers(g.chantiers); } else { videChantiers(); derniers = [{ id: 0, moi: true, pseudo: '', vivant: true, enligne: true, metier: 'basic', role: '', dehors: null, coffre: [] }]; }
+  REEL.sansVille = !g; J.jour = ville?.jour || g?.jour || J.jour; if (derniers.length < 2) { const v = lisDehors(d, icone); v?.gens.forEach((q, i) => derniers.push({ id: i + 1, pseudo: q.pseudo, moi: false, vivant: true, enligne: q.enligne, metier: q.metier in M.nomMetier ? q.metier : 'basic', role: '', dehors: [v.x, v.y], coffre: [] })); }
+  REEL.enDehors = d;
+}
+const objetsVus = (L) => { const R = []; for (const o of L) M.ajoute(R, cleObjet(o.i, o.n, o.u), o.q); return R; };
+let signeD = ''; const EXPLORE = /^beyond\/explore(\/|$)/;
+function suisDehors(d) {
+  const v = lisDehors(d, icone); if (!v) return; noteVille(d); entete(d); signe = signeDe(d); const s = JSON.stringify([v, J.pa, [...d.querySelectorAll('hordes-map .zone')].map((z) => z.className + txt(z.querySelector('.count'))).join().replace(/\s+/g, ' ')]); if (s === signeD && J.lieu === 'dehors') return REEL.recu?.({ quoi: 'lieu', chemin: 'beyond/desert' }); signeD = s;
+  const av = { lieu: J.lieu, x: J.x, y: J.y, cache: J.cache, pa: J.pa }, k = cle(v.x, v.y), meme = av.lieu === 'dehors' && av.x === v.x && av.y === v.y, c0 = carte.get(k), a0 = c0 && { z: c0.z, morts: c0.morts, palier: c0.palier, pa: c0.pa }, dessin = (c) => c.etat + (c.bat ? c.bat.m + c.bat.sable : '') + (c.x === v.x && c.y === v.y ? '' : c.z), avant = new Map([...carte.values()].map((c) => [c, dessin(c)]));
+  poseCarte(carteAffichee(d)); const c = carte.get(k); if (!c) return; Object.assign(c, { z: v.z, exact: true, etat: 'vue', morts: v.tues, epuise: v.epuise || c.epuise, bloque: v.bloque, creuse: v.creuse, palier: v.palier ?? c.palier ?? null, danger: undefined, pa: J.pa });
+  if (v.ruine && !v.porte) { const b = c.bat || { n: v.ruine.nom || 'Bâtiment', i: '', de: 0, a: 0, q: '', o: [], m: 'r_maison' }; c.bat = { ...b, sable: v.ruine.sable, vide: false }; }
+  // Le jeu ne dit pas si un abri a été aménagé : on le devine quand les chances montent après avoir dépensé des PA sur place
+  if (meme && a0?.palier != null && c.palier > a0.palier && a0.z === c.z && J.pa < a0.pa) c.camp++;
+  if (v.sol) c.sol.splice(0, c.sol.length, ...objetsVus(v.sol)); if (v.sac) { J.sac.splice(0, J.sac.length, ...objetsVus(v.sac.L)); J.sacMax = v.sac.L.length + v.sac.libres; }
+  const vus = new Map(v.gens.map((g) => [g.pseudo, g])); M.suite.length = 0; for (const q of citoyens) { if (q === M.moi()) continue; const g = vus.get(q.pseudo), la = q.dehors?.[0] === v.x && q.dehors?.[1] === v.y; if (g) { Object.assign(q, { dehors: [v.x, v.y], enligne: g.enligne, campe: g.campe, creuse: g.creuse }); if (g.suit) M.suite.push(q); if (g.campe && !c.camp) c.camp = 1; } else if (la) q.dehors = null; if (!g) q.campe = false; }
+  Object.assign(J, { lieu: 'dehors', x: v.x, y: v.y, cache: v.cache, escorte: v.escorte && !v.mene, fuite: false }); M.moi().dehors = [v.x, v.y]; REEL.recu?.({ quoi: 'lieu', chemin: 'beyond/desert' });
+  const change = [...carte.values()].some((q) => avant.get(q) !== dessin(q)); REEL.dehors?.({ sort: av.lieu === 'ville' && v.porte, pose: av.lieu !== 'dehors' && !v.porte, bouge: av.lieu === 'dehors' && !meme, tue: meme && a0 ? Math.max(0, Math.min(v.tues - a0.morts, a0.z - v.z)) : 0, zombies: !meme || a0?.z !== v.z || a0?.morts !== v.tues, carte: change });
+}
+// Des corps pour chaque zombie tué aujourd'hui sur la case : le jeu en affiche le nombre, pas la place
+export function corpsVus(c) { const L = (c.corps ||= []); while (L.length > c.morts) L.pop(); for (let i = 0; L.length < c.morts; i++) if (!L.some((e) => e.i === i)) L.push({ i }); }
+let enAttente = null; REEL.debut = () => { if (REEL.enDehors) { const d = REEL.enDehors; REEL.enDehors = null; if (REEL.ouvertDedans) { entete(d); signe = signeDe(d); REEL.explore(); } else suisDehors(d); } if (enAttente) { const m = enAttente; enAttente = null; change(m); } if (REEL.manque?.length) setTimeout(() => { const q = REEL.manque; REEL.manque = []; if (J.lieu === 'ville') relit(q, 'rattrapage').then(() => { REEL.apres?.(); retiensVille(); }, () => REEL.incomplet?.()); }, 4000); };
+async function retourVille(d, lieu) {
+  vue = { lieu, t: Date.now(), d };
+  if (REEL.sansVille) return location.reload(); signeD = ''; noteVille(d); J.lieu = 'ville'; J.x = J.y = 0; J.cache = J.escorte = false; M.suite.length = 0; M.moi().dehors = null; REEL.rentre?.(); for (const k of ['ville', 'citoyens', 'chantiers', 'banque']) vu[k] = 0;
+  await relit(['ville', 'citoyens', 'chantiers', 'banque'], 'rentrer').catch((e) => console.info(e.message)); retiensVille();
 }
 // Même règle que le jeu : ouvrir une page la lit, et rien ne part tout seul. Aucune lecture sans geste du joueur.
 const PAGE = { banque: ['banque', 'registre'], citoyens: ['citoyens'], chantiers: ['chantiers', 'registre'], carte: ['carte'], ciel: ['carte'], registre: ['registre'], apercu: ['ville'], porte: ['porte', 'registre'], tour: ['tour'], atelier: ['registre'], maison: ['maison', 'registre'], ...(REEL.extension && { puits: ['registre', 'puits'] }) }, vu = {}, connus = new Set();
@@ -113,15 +158,16 @@ export const jamaisLu = (k) => REEL.actif && !connus.has(k);
 const lecture = (k) => { const av = vu[k]; vu[k] = Date.now(); return LIT[k]().then((r) => { connus.add(k); if (k === 'citoyens') installe(r); return r; }, (e) => { vu[k] = av; throw e; }); };
 async function relit(q, p) { const v = REEL.extension && VISITE[p.replace('ouvrir ', '')]; if (v && !affiche(v)) await visite(v).catch((e) => console.info(e.message)); pour = p; const L = q.map(lecture); pour = 'autre'; await Promise.all(L); }
 // Rend faux si le jeu n'a pas répondu ; un lieu lu il y a moins de dix secondes n'est pas relu (double clic, aller-retour).
-export async function ouvreLieu(nom, apres) { const q = (PAGE[nom] || []).filter((k) => Date.now() - (vu[k] || 0) > 10000); if (!REEL.actif || !q.length) return true; try { await relit(q, 'ouvrir ' + nom); return true; } catch (e) { console.info(e.message); return false; } finally { apres(); } }
+export async function ouvreLieu(nom, apres) { const q = (REEL.actif && J.lieu !== 'ville' ? [] : PAGE[nom] || []).filter((k) => Date.now() - (vu[k] || 0) > 10000); if (!REEL.actif || !q.length) return true; try { await relit(q, 'ouvrir ' + nom); return true; } catch (e) { console.info(e.message); return false; } finally { apres(); } }
 // La page du jeu a changé (lieu ouvert, action du joueur) : la ville 3D suit ce qu'elle affiche. On ne redemande au jeu que si c'est une nouvelle page ou si les PA ou le sac ont bougé.
-let signe = ''; const DE = { bank: 'banque', citizens: 'citoyens', constructions: 'chantiers', door: 'porte', workshop: 'atelier', dashboard: 'apercu', watchtower: 'tour', 'house/dash': 'maison', well: 'puits' };
+let signe = ''; const signeDe = (d) => [...d.querySelectorAll('ul.ap, #header-rucksack-items img')].map((e) => e.getAttribute('src') || txt(e)).join(); const DE = { bank: 'banque', citizens: 'citoyens', constructions: 'chantiers', door: 'porte', workshop: 'atelier', dashboard: 'apercu', watchtower: 'tour', 'house/dash': 'maison', well: 'puits' };
 async function change({ chemin, neuf, corps }) {
-  const d = new DOMParser().parseFromString(corps, 'text/html'), lieu = chemin.replace(/^town\//, ''), s = [...d.querySelectorAll('ul.ap, #header-rucksack-items img')].map((e) => e.getAttribute('src') || txt(e)).join(); vue = { lieu, t: Date.now(), d }; entete(d); const agi = signe && s !== signe; signe = s;
+  if (!REEL.pret && (DEHORS.test(chemin) || EXPLORE.test(chemin))) { enAttente = { chemin, neuf, corps }; return; } const d = new DOMParser().parseFromString(corps, 'text/html'); if (EXPLORE.test(chemin)) { entete(d); signe = signeDe(d); return REEL.explore?.(); } /* dans un bâtiment : ruine-reelle.js, sans aucune lecture */ const revient = !!REEL.sortRuine; if (revient) await REEL.sortRuine(); if (DEHORS.test(chemin)) { suisDehors(d); return revient && REEL.recu?.({ quoi: 'revient' }); } if (REEL.pret && J.lieu !== 'ville' && /^town\//.test(chemin)) await retourVille(d, chemin.replace(/^town\//, ''));
+  const lieu = chemin.replace(/^town\//, ''), s = signeDe(d); vue = { lieu, t: Date.now(), d }; entete(d); const agi = signe && s !== signe; signe = s;
   if (!REEL.pret) return; if (d.querySelector('hordes-log')) { await LIT.registre(); connus.add('registre'); } REEL.recu?.({ quoi: 'lieu', chemin });
   const q = (PAGE[DE[lieu]] || []).filter((k) => k !== 'registre' && (k !== 'porte' || !REEL.portes)); if (lieu === 'door') q.push('carte'); if (agi) q.push('sac'); if (neuf || agi) await Promise.all([...new Set(q)].map((k) => lecture(k).catch((e) => console.info(e.message)))); REEL.apres?.();
 }
-export const actualise = (nom, apres) => { const q = PAGE[nom] || ['ville', 'citoyens', 'chantiers']; for (const k of q) if (Date.now() - (vu[k] || 0) > 3000) vu[k] = 0; return PAGE[nom] ? ouvreLieu(nom, apres) : relit(q.filter((k) => !vu[k]), 'actualiser').then(() => true, () => false).finally(apres); };
+export const actualise = (nom, apres) => { if (REEL.actif && J.lieu !== 'ville') { apres?.(); return Promise.resolve(true); } const q = PAGE[nom] || ['ville', 'citoyens', 'chantiers']; for (const k of q) if (Date.now() - (vu[k] || 0) > 3000) vu[k] = 0; return PAGE[nom] ? ouvreLieu(nom, apres) : relit(q.filter((k) => !vu[k]), 'actualiser').then(() => true, () => false).finally(apres); };
 
 /* ---------- Lecture seule : tout geste qui changerait l'état affiché est défait et le dit ---------- */
 const photo = () => JSON.stringify([{ ...J, heure: 0 }, T, banque, CH.map((k) => [k.fait, k.niv, k.votes, k.reco]), M.FORUM.map((s) => s.m.length), M.MP.length, M.EXPE.length, citoyens.map((c) => [c.vivant, c.niveau, c.plaintes, c.banni, c.veille, c.coffre]), M.REG.length]);

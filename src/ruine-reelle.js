@@ -1,0 +1,70 @@
+// L'exploration d'un bâtiment dans une vraie partie. Le joueur joue avec les vrais boutons et les vraies flèches du jeu ; ce fichier lit ce que la page affiche
+// (extension/exploration.js) et fait suivre la scène 3D, après coup. Il n'envoie rien au jeu. À la moindre lecture douteuse, il rend la main à la page du jeu.
+import * as interieur from './ruine.js';
+import { REEL, signale } from './partie.js';
+import { E, N, S, O } from './ruine-etat.js';
+import { LIEUX } from './ruine-decors.js';
+import { forme, porte } from './ruine-lit.js';
+// NET : une vraie image du jeu ressemble à sa tuile à .80 au moins, une image brouillée vers .30
+const BIT = { n: N, e: E, s: S, o: O }, INV = { [N]: S, [S]: N, [E]: O, [O]: E }, POSE = 1000, PATIENCE = 7000, NET = .65, bitsDe = (c) => ({ n: !!(c & N), e: !!(c & E), s: !!(c & S), w: !!(c & O) });
+let H = null, P = null, but = null, vu = null, L = [], va = false, douteux = 0, calme = false;      // but : ce que le jeu affiche ; vu : ce que la scène montre
+
+/* ---------- De l'image et des boutons à un tronçon ---------- */
+// Les zombies : le jeu garde dans la page leurs places par tronçon, sans dire lequel est affiché. Une place nouvelle est celle du tronçon où l'on vient d'arriver ;
+// dès que ce n'est pas certain (premier regard, tronçon traversé trop vite), on préfère ne pas savoir.
+const MEMOIRE = 'portail3d.ruine', cles = new Map((() => { try { return JSON.parse(sessionStorage.getItem(MEMOIRE)) || []; } catch { return []; } })()); // tronçon -> place, tant que l'onglet est ouvert ; jamais affiché
+function zombies(m, q) {
+  const M = new Map(m.cles), n = Math.max(0, ...[...M.keys()].map((k) => +k.split('/')[0])), pris = new Set(cles.values()), neuves = [...M.keys()].filter((k) => +k.split('/')[0] === n && !pris.has(k)); let k = cles.get(m.ici);
+  if (!k && !q.zone && neuves.length) { if (neuves.length > 1 || (q.premier || q.saute) && !m.cerne) return null; k = neuves[0]; }
+  const zs = k && M.has(k) ? JSON.parse(M.get(k)) : []; if (!Array.isArray(zs) || zs.some((z) => !(z.x >= 0 && z.x <= 1 && z.y >= 0 && z.y <= 1))) return null; if (m.cerne && !zs.some((z) => !z.d)) return null;
+  return { k, zs: zs.map((z) => ({ x: z.x, y: z.y, d: !!z.d })) };
+}
+const zone = (m, tile, door, zs) => { const active = m.piece ? 0 : zs.filter((z) => !z.d).length, c = tile < 0 ? S : tile; return { status: { rid: 'r' + m.ici, timeout: 300, paused: false, exit: null, shifted: m.piece, activity: 1, zombies: { active, killed: zs.length - active }, move: null, corridors: bitsDe(c), escaping: active > 0 && !m.cerne, entry: m.entree }, tileset: { tile, door, deco: 0 }, zs, sol: [] }; };
+const PIECE = { hospital: 'chambre', hotel: 'suite', bunker: 'dortoir' };      // le jeu montre la même pièce derrière toutes les portes d'un bâtiment
+// Une image rend un tronçon, ou null si quelque chose ne concorde pas
+let non = ''; const illisible = (t) => { non = t; return null; };
+export function lis(m, q) {
+  if (!(m.lieu in LIEUX) || !m.ici || !m.px) return illisible('page incomplète'); const Z = zombies(m, q); if (!Z) return illisible('zombies incertains'); const connu = q.de?.id === m.ici && !q.de.zone.sansForme ? q.de.zone : null, dit = (z) => Object.assign(z, { cle: Z.k });
+  if (m.piece) return dit(Object.assign(zone(m, connu?.tileset.tile ?? S, { t: 7, l: 0, o: true, ...connu?.tileset.door, genre: PIECE[m.lieu] }, Z.zs), { sansForme: !connu }));
+  if (connu) { const d = connu.tileset.door; return dit(zone(m, connu.tileset.tile, d && { ...d, o: m.cerne ? d.o : !m.serrure }, Z.zs)); }
+  const f = forme(m.px, m.lieu); if (!(f?.sur >= NET)) return illisible(`image brouillée (${f?.sur.toFixed(2)})`); const a = [m.fl.n, m.fl.e, m.fl.s, m.fl.o], bas = 12, haut = 45; let c = 0; if (a.some((v) => v > bas && v < haut)) return illisible('flèches ' + a.map(Math.round)); a.forEach((v, i) => { if (v >= haut) c |= [N, E, S, O][i]; });      // une flèche à moitié visible bouge encore
+  if (c ? m.cerne || c !== f.tuile && f.ecart > .03 : !m.cerne || f.ecart < .008) return illisible(`forme ${f.tuile} (${f.sur.toFixed(2)}, ${f.ecart.toFixed(3)}), flèches ${c}`); c ||= f.tuile;
+  if (m.entree && c !== S || q.d && !(c & INV[q.d])) return illisible(`couloir ${c} impossible`); let d = null;
+  if (m.porte) { const p = porte(m.px, m.lieu, c, m.serrure ? [0] : m.cerne ? [0, 1, 2, 3] : [1, 2, 3]); if (!p || p.sur < .45 || p.ecart < .03) return illisible(`porte ${p?.t} (${p?.sur.toFixed(2)}, ${p?.ecart.toFixed(2)})`); d = { t: p.t, l: [0, 0, 1, -1][p.etat], o: p.etat > 0, genre: PIECE[m.lieu] }; }
+  return dit(zone(m, m.entree ? -1 : c, d, Z.zs));
+}
+const pareil = (a, b) => a && b && JSON.stringify([a.tileset, a.zs, a.status]) === JSON.stringify([b.tileset, b.zs, b.status]);
+
+/* ---------- Suivre ---------- */
+function accepte(q, z) { if (z.cle && cles.get(q.id) !== z.cle) { cles.set(q.id, z.cle); try { sessionStorage.setItem(MEMOIRE, JSON.stringify([...cles].slice(-60))); } catch { /* sans mémoire, la page du jeu reprendra la main */ } } q.zone = z; q.ok(z); }
+function recu(m) {
+  if (!P) P = { reel: true, lieu: m.lieu, nom: m.nom, cadre: m.cadre, R: {} }; P.cadre = m.cadre || P.cadre; if (m.erreur) { non = m.erreur; return doute(); } if (!m.ici) return but && !but.zone && attend(); const sig = m.ici + m.piece;
+  if (but?.sig !== sig) {      // le joueur vient de changer de case, de pièce ou d'étage
+    const de = but, q = { sig, id: m.ici, piece: m.piece, t: performance.now(), de: de?.zone ? { id: de.id, zone: de.zone } : null, premier: !de, saute: !!de && !de.zone, rate: 0 }; q.lue = new Promise((f) => { q.ok = f; }); de?.ok(null); calme = false; douteux = 0;
+    const g = m.geste?.il < 9000 ? BIT[m.geste.d] : 0, meme = de?.id === m.ici, l = de?.zone?.tileset.door?.l; q.d = !meme && !de?.piece && g && de?.zone && (de.zone.tileset.tile < 0 ? S : de.zone.tileset.tile) & g ? g : 0; q.genre = meme ? (m.piece ? 'piece' : 'dehors') : q.d ? 'pas' : l ? 'etage' : 'fondu'; q.l = l; but = q; L.push(q); suis();
+  }
+  const q = but; if (!m.px) return q.zone || attend();
+  if (!q.zone) { if (performance.now() - q.t < (q.premier ? 0 : POSE)) return; const z = lis(m, q); if (!z) { q.lu = null; return attend(); } if (pareil(q.lu, z)) { accepte(q, z); q.t = performance.now(); return reste(); } q.lu = z; return; }
+  // Sur place : un zombie tué, une serrure ouverte. Et de temps en temps, vérifier que la scène ressemble toujours à l'image du jeu.
+  const z = lis(m, { ...q, de: { id: q.id, zone: q.zone } }); if (!z) return doute(); if (!m.piece && !m.cerne && !q.zone.sansForme) { const f = forme(m.px, m.lieu), c = m.entree ? S : z.tileset.tile; if (f.sur < NET || f.tuile !== c && f.ecart > .04) { non = f.sur < NET ? `image brouillée (${f.sur.toFixed(2)})` : `forme ${f.tuile} au lieu de ${c}`; return doute(); } }
+  douteux = 0; if (!pareil(q.zone, z)) { if (!pareil(q.lu, z)) { q.lu = z; return; } const av = q.zone; accepte(q, z); L.push({ genre: 'surplace', lue: Promise.resolve(z), av, sig }); suis(); } reste();
+}
+const attend = () => { if (++but.rate > 12 && performance.now() - but.t > PATIENCE) replie(non || 'page incomplète'); }, doute = () => { if (++douteux > 3) replie('la scène ne concorde plus : ' + non); }, reste = () => { if (!calme) { calme = true; signale({ quoi: 'explore', calme: true }); } };
+let montre = null; const passe = (z) => { montre = z; return true; };
+async function suis() {
+  if (va || !L.length) return; va = true;
+  try {
+    while (L.length && P) {
+      const q = L.shift(); if (L.length > 1 || L.length && q.genre !== 'pas') { vu = null; continue; }      // le joueur a pris de l'avance : on le rattrape d'un fondu
+      if (!vu && !interieur.actif()) { const z = await q.lue; if (!z || !P) continue; montre = z; P.R = { zone: () => montre }; H.avant(); await interieur.entre(P, { ...H.joueur(), pose: () => signale({ quoi: 'explore', pose: true }), classique: () => replie('demandé') }, () => H.apres()); H.pose(); vu = q; continue; }
+      const g = vu ? q.genre : 'fondu', z = await interieur.rejoue({ ...q, genre: g, presse: () => L.length > 0, passe }); vu = z ? q : null; if (!P) return;
+    }
+  } catch (e) { console.error(e); replie('la scène n’a pas pu suivre'); } finally { va = false; }
+}
+function oublie() { but?.ok(null); but = vu = P = null; L = []; douteux = 0; REEL.sortRuine = null; signale({ quoi: 'explore', oui: false }); }
+// Page classique : le portail se retire tout seul et reviendra dehors, comme il l'a toujours fait
+function replie(pourquoi) { if (!P && !but) return; console.info('Exploration : page du jeu (' + pourquoi + ')'); const la = interieur.actif(); oublie(); interieur.arrete(); if (la) H.apres(); signale({ quoi: 'ferme', dehors: true }); }
+// Le joueur est sorti (ou le jeu l'a sorti)
+async function sors() { const la = interieur.actif(); oublie(); if (la) await interieur.sort(true); }
+export function brancheExploration(h) { H = h; REEL.explore = () => { if (REEL.sortRuine) return; REEL.sortRuine = sors; signale({ quoi: 'explore', oui: true }); }; REEL.image = recu; }
+export const essaiReel = () => ({ but, vu, montre, L: L.length, va, douteux, calme, P: !!P });
