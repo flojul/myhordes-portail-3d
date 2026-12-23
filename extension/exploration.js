@@ -10,7 +10,7 @@ globalThis.portail3dExploration = (dit) => {
     html.portail3d.portail3d-ruine .map-box .ruin_map_react > .map { background: none; border-color: transparent; } html.portail3d.portail3d-ruine .map-box :is(.frame, .controls, canvas.webgl) { visibility: hidden !important; } html.portail3d.portail3d-ruine .map-box .canvas.c2d { opacity: 1 !important; } html.portail3d.portail3d-ruine .map-box .c2d canvas:first-child:not(:only-child) { opacity: 0; } html.portail3d.portail3d-ruine .map-box .c2d canvas:nth-child(3) { opacity: .12; mix-blend-mode: screen; }
     /* plein écran : le bandeau du jeu se rentre, le bouton Menu le ramène */
     html.portail3d.portail3d-ruine:not(.portail3d-menu) :is(#gma, #gma *, .game-clock, .game-clock *, .game-logout, .game-logout *, .header-directory, .header-directory *) { visibility: hidden !important; pointer-events: none !important; }`;
-  let marche = false, presse = false, minuteur = 0, v = 0, geste = null, cadre = null, dernier = '', large = 300;
+  let marche = false, presse = false, minuteur = 0, v = 0, geste = null, cadre = null, dernier = null, change = 0, large = 300;
   // Le jeu ne redessine pas son couloir quand sa carte change de largeur : il reste décalé jusqu'au pas suivant. Sa largeur est donc gardée telle quelle, du premier regard à la sortie.
   function tiens() { if (!document.getElementById('portail3d-style-ruine')) { const s = document.createElement('style'); s.id = 'portail3d-style-ruine'; s.textContent = STYLE; document.head.append(s); } if (H.classList.contains('portail3d-carte')) return; const w = q('.ruin_map_react')?.getBoundingClientRect().width; if (w) { large = w; H.style.setProperty('--r-w', w + 'px'); H.classList.add('portail3d-carte'); } }
   // L'écran : la carte du jeu, carrée, aussi grande que possible ; à droite (en dessous sur un téléphone), ses boutons, son sac et le sol. Elle est agrandie sans changer de largeur : ses calculs d'image restent les mêmes.
@@ -30,8 +30,9 @@ globalThis.portail3dExploration = (dit) => {
     return { lieu: e?.dataset.skin || '', nom: e?.dataset.name || '', ici: q('hordes-inventory[data-inventory-b-type="desert"]')?.dataset.inventoryBId || '', entree: !!q('button[data-fetch-method="delete"][data-fetch$="/e-ruin/explore"]'), piece: !!q('#scavenge_button'), porte: !!q('#enter_button'), serrure: !!q('button[data-fetch-method="put"][data-fetch$="/e-ruin/imprint"]'), cerne: !!q('.zone-blocked-warning'), cles };
   }
   function envoie() {
-    clearTimeout(minuteur); if (!marche) return; if (dedans()) { tiens(); let r; try { r = { ...faits(), ...image() }; } catch (x) { r = { erreur: String(x.message || x) }; } const s = r.ici + r.piece; range(); dit({ quoi: 'explore', v, neuf: s !== dernier, geste: geste && { d: geste.d, il: Date.now() - geste.t }, cadre, ...r }); if (s !== dernier) { dernier = s; presse = true; geste = null; } }
-    minuteur = setTimeout(envoie, presse ? 130 : 1500);
+    clearTimeout(minuteur); if (!marche) return; if (dedans()) { tiens(); let r; try { r = { ...faits(), ...image() }; } catch (x) { r = { erreur: String(x.message || x) }; } const s = r.ici + r.piece; if (s !== dernier && dernier != null) change = performance.now(); range(); dit({ quoi: 'explore', v, neuf: s !== dernier, geste: geste && { d: geste.d, il: Date.now() - geste.t }, cadre, depuis: change ? performance.now() - change : 1e6, ...r }); if (s !== dernier) { dernier = s; presse = true; geste = null; } }
+    // Après un pas, on relit quand le jeu a fini de faire glisser son image : juste avant, juste après, puis souvent tant que le portail n'a pas confirmé
+    const d = change ? performance.now() - change : 1e6; minuteur = setTimeout(envoie, !presse ? 1500 : d < 950 ? 950 - d : d < 1040 ? 1040 - d : 90);
   }
   const guet = new MutationObserver(() => { v++; if (marche && dedans() && !guet.va) { guet.va = true; setTimeout(() => { guet.va = false; envoie(); }, 20); } });
   addEventListener('pointerup', (e) => { const m = marche && e.isTrusted && e.target.closest?.('hordes-map-e-ruin .c2d'); if (!m) return; const r = m.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; geste = Math.max(Math.abs(x), Math.abs(y)) < .33 ? null : { d: Math.abs(x) > Math.abs(y) ? (x > 0 ? 'e' : 'o') : y > 0 ? 's' : 'n', t: Date.now() }; }, true);
@@ -40,7 +41,7 @@ globalThis.portail3dExploration = (dit) => {
     ICI: dedans, tiens, lache() { if (!dedans()) H.classList.remove('portail3d-carte'); },
     // Demandé par le portail : suivre (oui), se contenter d'un coup d'œil de temps en temps (calme), poser la page du jeu sur la scène (pose)
     regle(m) {
-      if ('oui' in m) { marche = !!m.oui; guet.disconnect(); if (marche) { presse = true; dernier = ''; guet.observe(document.querySelector('#content') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-inventory-b-id'] }); envoie(); } else { clearTimeout(minuteur); H.classList.remove('portail3d-ruine'); } }
+      if ('oui' in m) { marche = !!m.oui; guet.disconnect(); if (marche) { presse = true; dernier = null; change = 0; guet.observe(document.querySelector('#content') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-inventory-b-id'] }); envoie(); } else { clearTimeout(minuteur); H.classList.remove('portail3d-ruine'); } }
       if ('calme' in m) { presse = !m.calme; } if (m.pose && marche) { range(); H.classList.add('portail3d-ruine'); }
     },
   };

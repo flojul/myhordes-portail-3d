@@ -48,6 +48,26 @@ export function thermes() {
   const o = new THREE.Group(), z = .3, a = tour(8, (c, s) => [c * .77, 1.585, z + s * .77, c * 1.3, .63, z + s * 1.3, .1, .036]), b = tour(6, (c, s) => [c * .35, 2.07, z + s * .35, c * .55, 1.62, z + s * .55, .04, .024], .5), h = tour(5, (c, s) => [c * .02, 2.05, z + s * .02, c * .22, 2.08, z + s * .22, .95, .02], .2);
   const met = (r, y, L) => { const x = bassin(r, { chutes: L.map((q) => [q[3], q[5] - z]), clair: '#58b9c4', fond: '#11617a' }); x.position.set(0, y, z); o.add(x); }; met(1.7, .625, a); met(.72, 1.605, b); met(.36, 2.07, h); o.add(jets([...a, ...b, ...h])); return o;
 }
+// L'autel de la Pluie bénite : l'eau dormante de ses bassines, et les dernières gouttes qui y tombent avec de petits ronds.
+// Bassines [x, y, z, rayon] ; gouttes [bassine, x, y du bec, z, période, départ]
+const BASSINES = [[.1, .872, -.43, .272], [.86, .212, .45, .38], [-1.09, .186, -.11, .15], [-.2, .086, .02, .238]], GOUTTES = [[0, .19, 1.57, -.265, 2.9, .1], [0, -.03, 1.595, -.27, 4.7, .6], [1, .9, .575, .335, 1.7, .35], [2, -1.1, .6, -.128, 2.3, .8], [3, -.2, .29, -.115, 3.7, .45]];
+export function eauBenite(lent) {
+  const o = new THREE.Group(), k = lent ? 3 : 1, P = [], U = [], R = [], G1 = [], G2 = [], I = [], N = 28, de = (i, j) => { const g = GOUTTES.filter((q) => q[0] === i)[j]; return g ? [g[1] - BASSINES[i][0], g[3] - BASSINES[i][2], g[4] * k, g[5]] : [9, 9, 1, 0]; };
+  BASSINES.forEach(([x, y, z, r], i) => { const b = P.length / 3; for (let j = 0; j <= N; j++) { const a = j / N * 6.28319, c = j ? Math.cos(a) * r : 0, s = j ? Math.sin(a) * r : 0; P.push(x + c, y, z + s); U.push(c, s); R.push(r); G1.push(...de(i, 0)); G2.push(...de(i, 1)); if (j) I.push(b, b + (j % N) + 1, b + j); } });
+  const g = new THREE.BufferGeometry(); for (const [n, L, t] of [['position', P, 3], ['p0', U, 2], ['r0', R, 1], ['g1', G1, 4], ['g2', G2, 4]]) g.setAttribute(n, new THREE.Float32BufferAttribute(L, t)); g.setIndex(I);
+  o.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: LUM, vertexShader: 'attribute vec2 p0; attribute float r0; attribute vec4 g1,g2; varying vec2 p; varying float r; varying vec4 a,b; varying vec3 w; void main(){ p=p0; r=r0; a=g1; b=g2; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',
+    fragmentShader: `varying vec2 p; varying float r; varying vec4 a,b; varying vec3 w; ${REFLET} ${BRUIT}
+      float rond(vec2 q,vec4 g){ float s=fract(t/g.z+g.w)*g.z, d=distance(q,g.xy), e=d-.24*s; return (sin(e*95.)*exp(-e*e*900.)*exp(-s*2.1)+.7*exp(-d*d*1400.)*sin(s*22.)*exp(-s*7.))*smoothstep(0.,.04,s); }
+      float h(vec2 q){ return (br(q*6.+t*.25)+br(q*13.-t*.3)*.4)*.0035+(rond(q,a)+rond(q,b))*.0042; }
+      void main(){ float e=.004, k=h(p); vec3 n=normalize(vec3(-(h(p+vec2(e,0.))-k)/e,1.,-(h(p+vec2(0.,e))-k)/e)), v=normalize(cameraPosition-w); float bord=smoothstep(r,r*.5,length(p));
+        vec3 c=mix(vec3(.085,.08,.055),vec3(.028,.05,.05),bord)*jour; c=mix(c,min(reflet(n,v),vec3(.9)),clamp(.02+.7*pow(1.-max(0.,dot(n,v)),4.),0.,.6)); vec3 g=eclats(w,n,v,90.); c+=g*.07/(1.+g)+vec3(.022,.012,.005)*flamme*(1.2-bord); c+=vec3(.75,.82,.84)*jour*clamp((rond(p,a)+rond(p,b))*.3,0.,.3); gl_FragColor=vec4(c,1.); }` })));
+  // la goutte gonfle au bec, tombe, et quatre éclats sautent
+  const D = [], T = []; GOUTTES.forEach(([i, x, y, z, d, f]) => { for (let j = 0; j < 5; j++) { D.push(x, y, z); T.push(BASSINES[i][1], d * k, f, j); } }); const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(D, 3)); gg.setAttribute('q', new THREE.Float32BufferAttribute(T, 4));
+  const m = new THREE.Points(gg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: temps, jour: vive, haut }, vertexShader: `attribute vec4 q; uniform float t,haut; varying float a; void main(){ float s=fract(t/q.y+q.z)*q.y, h=position.y-q.x, f=sqrt(h/4.9), r=q.y-s; vec3 p=position; float d=.013;
+      if(q.w<.5){ float u=max(0.,f-r); p.y-=4.9*u*u; a=smoothstep(f+.9,f+.1,r); d*=.5+.5*a; } else { float g=q.w*1.9+floor(t/q.y+q.z)*2.3; p=vec3(position.x+cos(g)*s*.22,q.x+(.75+.2*fract(g))*s-4.9*s*s,position.z+sin(g)*s*.22); a=step(q.x,p.y)*smoothstep(.2,.02,s); d=.007; }
+      vec4 m=viewMatrix*modelMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=a>0.?clamp(d*projectionMatrix[1][1]*haut/-m.z,1.6,16.):0.; a*=smoothstep(26.,12.,-m.z); }`,
+    fragmentShader: 'uniform vec3 jour; varying float a; void main(){ vec2 p=gl_PointCoord-.5; float l=length(p); if(l>.5) discard; gl_FragColor=vec4(mix(vec3(.62,.74,.78),vec3(1.1),smoothstep(.1,-.3,p.y+p.x*.5))*jour,a*smoothstep(.5,.3,l)*.9); }' })); m.frustumCulled = false; m.renderOrder = 3; o.add(m); return o;
+}
 export const refleteFeux = (L) => feux.value.forEach((q, i) => (L[i] ? q.set(...L[i]) : q.set(0, -999, 0)));
 const C = new THREE.Color();
 export function animeEau(t, H, { dir, feux: f }, soleil, { haut: h, bas: b }) {

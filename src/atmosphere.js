@@ -19,32 +19,51 @@ const grain = (() => {
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 })();
 
+/* ---------- Le mirage du chaman : une oasis et une ville qui n'existent pas, à peine devinées dans l'air chaud ---------- */
+// Une seule image floue, peinte ici : palmeraie et tentes d'un côté, dômes et minarets de l'autre. Le ciel la pose sur l'horizon : toutes les dunes passent devant
+export const mirage = { la: false };
+const reve = (() => {
+  const l = 1024, h = 128, c = document.createElement('canvas'), r = alea(58); c.width = l; c.height = h; const x = c.getContext('2d'), B = h - 2; x.filter = 'blur(1.6px)'; x.fillStyle = x.strokeStyle = '#fff'; x.lineCap = 'round';
+  const palme = (X, H, p) => { x.lineWidth = 2.6; x.beginPath(); x.moveTo(X, B); const tx = X + p * H * .3; x.quadraticCurveTo(X + p * H * .02, B - H * .6, tx, B - H); x.stroke(); for (let k = 0; k < 9; k++) { const a = -2.95 + k * .345 + (r() - .5) * .2, L = H * (.36 + r() * .12), ex = tx + Math.cos(a) * L, ey = B - H + Math.sin(a) * L * .5 + L * .3; x.lineWidth = 2.4; x.beginPath(); x.moveTo(tx, B - H); x.quadraticCurveTo(tx + Math.cos(a) * L * .6, B - H + Math.sin(a) * L * .85, ex, ey); x.stroke(); } };
+  const bosse = (X, L, H) => { x.beginPath(); x.ellipse(X, B, L, H, 0, Math.PI, 0); x.fill(); }, mur = (X, L, H) => x.fillRect(X - L / 2, B - H, L, H), dome = (X, L, H) => { mur(X, L, H); x.beginPath(); x.ellipse(X, B - H, L * .46, L * .5, 0, Math.PI, 0); x.fill(); x.fillRect(X - .8, B - H - L * .72, 1.6, L * .3); }, tour = (X, H) => { mur(X, 6, H); mur(X, 9, H * .74); x.beginPath(); x.moveTo(X - 4.5, B - H); x.lineTo(X, B - H - 13); x.lineTo(X + 4.5, B - H); x.fill(); };
+  for (let i = 0; i < 26; i++) { const u = r() + r() + r() - 1.5, X = 235 + u * 130; bosse(X, 9 + r() * 16, 6 + r() * 12); } for (let i = 0; i < 19; i++) { const u = r() + r() - 1; palme(235 + u * 165, (44 + r() * 46) * (1 - Math.abs(u) * .45), r() * 2 - 1); }
+  for (let i = 0; i < 30; i++) { const u = r() + r() - 1; mur(760 + u * 150, 12 + r() * 20, (14 + r() * 26) * (1 - Math.abs(u) * .6)); } for (const [X, L, H] of [[742, 46, 40], [806, 30, 30], [690, 26, 26], [860, 20, 18]]) dome(X, L, H); for (const [X, H] of [[712, 74], [776, 84], [838, 58]]) tour(X, H); for (const [X, H] of [[628, 40], [646, 32], [898, 36], [915, 27]]) palme(X, H, r() * 2 - 1);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
+})();
+
 /* ---------- La voûte ---------- */
 // Les couleurs restent celles de base.js (haut, bas, halo : mêmes objets). À l'horizon et dessous, le ciel vaut exactement « bas », la couleur du brouillard : aucune couture possible.
-const cielU = { ...voute.material.uniforms, grain: { value: grain }, sol: { value: new THREE.Vector3(0, 1, 0) }, lune: { value: new THREE.Vector3(0, 1, 0) }, fS: { value: 1 }, fL: { value: 0 }, soir: { value: 0 }, nuit: { value: 0 }, aube: { value: 0 }, couv: { value: .5 }, g1: { value: new THREE.Vector2() }, g2: { value: new THREE.Vector2() }, tourne: { value: new THREE.Matrix3() }, fin: { value: 1 } };
+const cielU = { ...voute.material.uniforms, grain: { value: grain }, sol: { value: new THREE.Vector3(0, 1, 0) }, lune: { value: new THREE.Vector3(0, 1, 0) }, fS: { value: 1 }, fL: { value: 0 }, soir: { value: 0 }, nuit: { value: 0 }, aube: { value: 0 }, couv: { value: .5 }, g1: { value: new THREE.Vector2() }, g2: { value: new THREE.Vector2() }, tourne: { value: new THREE.Matrix3() }, fin: { value: 1 }, reve: { value: reve }, mir: { value: 0 }, tm: T0 };
 const NUAGES = `uniform sampler2D grain; uniform vec2 g1,g2; uniform float couv;
   float nuages(vec3 n){ vec2 q=n.xz/(max(n.y,0.)+.2)*vec2(.05,.135); vec2 w=textureLod(grain,q*1.3+g2,0.).rg-.5; q+=w*vec2(.03,.045);
     float a=textureLod(grain,q+g1,0.).a, b=textureLod(grain,q*vec2(3.,2.)+g2*2.+w*.12,0.).g; float f=textureLod(grain,q*vec2(1.,3.)+g1*2.+w*.07,0.).b; return smoothstep(couv,couv+.46,a*.62+b*.2+f*.2)*(.25+.45*b+.5*smoothstep(.25,.8,f))*smoothstep(.035,.17,n.y); }`;
 const riche = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: cielU,
   vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }',
-  fragmentShader: `varying vec3 d; uniform vec3 haut,bas,halo,sol,lune; uniform float fS,fL,soir,nuit,aube,fin; uniform mat3 tourne; ${NUAGES}
+  fragmentShader: `varying vec3 d; uniform vec3 haut,bas,halo,sol,lune; uniform float fS,fL,soir,nuit,aube,fin,mir,tm; uniform sampler2D reve; uniform mat3 tourne; ${NUAGES}
     void main(){ vec3 n=normalize(d), c=bas; float y=n.y;
       if(y>0.){ float pied=smoothstep(0.,.075,y), s=max(dot(n,sol),0.), l=max(dot(n,lune),0.); c=mix(bas,haut,pow(min(y*1.15,1.),.55)*pied);
         vec2 az=normalize(n.xz+vec2(1e-5)), as=normalize(sol.xz+vec2(1e-5)); float vers=dot(az,as)*.5+.5, lueur=soir*(1.-smoothstep(.35,1.,nuit));
         c*=mix(vec3(1.),vec3(.6,.79,.98),smoothstep(.02,.6,y)*(1.-soir)*(1.-nuit));
         // aube et crépuscule : braise du côté du soleil, bande rose et mauve à l'opposé
         c+=pied*lueur*(mix(vec3(.95,.34,.08),vec3(.86,.4,.24),aube)*pow(vers,4.)*exp(-y*6.5)*.62+mix(vec3(.3,.11,.12),vec3(.3,.15,.2),aube)*pow(1.-vers,1.5)*exp(-pow((y-.17)/.1,2.))*.55);
-        c+=pied*halo*fS*(pow(s,9.)*.26+pow(s,70.)*.24+pow(s,900.)*.5)+pied*vec3(.5,.62,.8)*fL*(pow(l,26.)*.05+pow(l,420.)*.16);
+        c+=pied*halo*fS*(pow(s,9.)*.26+pow(s,70.)*.24+pow(s,900.)*.5)+pied*vec3(.5,.62,.8)*fL*(pow(l,60.)*.012+pow(l,900.)*.035);
         float cache=0.;
         if(nuit>.3){ vec3 m=tourne*n; float bande=exp(-m.y*m.y*20.)*(.45+.55*smoothstep(-.7,.9,m.x)); if(bande>.01){ vec2 q=vec2(atan(m.z,m.x)*.95493,m.y*.95); float a=textureLod(grain,q,0.).r, b=textureLod(grain,q*vec2(3.,3.)+.37,0.).g;
-            float trou=smoothstep(.42,.72,a*.62+b*.38+.16*exp(-m.y*m.y*260.)-.1); c+=mix(vec3(.05,.062,.1),vec3(.098,.082,.078),smoothstep(0.,.9,m.x))*bande*(.35+.95*b)*(1.-.82*trou*exp(-m.y*m.y*30.))*smoothstep(.3,1.,nuit)*smoothstep(.02,.17,y); } }
+            float trou=smoothstep(.42,.72,a*.62+b*.38+.16*exp(-m.y*m.y*260.)-.1); c+=mix(vec3(.05,.062,.1),vec3(.098,.082,.078),smoothstep(0.,.9,m.x))*bande*(.35+.95*b)*(1.-.82*trou*exp(-m.y*m.y*30.))*smoothstep(.3,1.,nuit)*smoothstep(.02,.17,y)*(1.-.75*fL*smoothstep(.45,.95,l)); } }      // la clarté de la lune éteint la Voie lactée autour d'elle
         // disques : la poussière les avale avant l'horizon
         c+=halo*vec3(1.5,1.3,1.05)*2.4*fS*smoothstep(.99988,.99993,s)*smoothstep(.012,.07,y);
         if(fL>.01&&l>.999){ vec3 dr=normalize(cross(vec3(0.,1.,0.),lune)), ha=cross(lune,dr); vec2 p=vec2(dot(n,dr),dot(n,ha))/.0195; float r2=dot(p,p); if(r2<1.){ vec3 nm=vec3(p,sqrt(1.-r2)); float cl=smoothstep(-.05,.35,dot(nm,normalize(vec3(-.62,.3,.6)))); 
-            float mer=textureLod(grain,p*.13+.31,0.).r*.7+textureLod(grain,p*.4+.6,0.).g*.3; c=mix(c,mix(c*.8,vec3(.92,.9,.82)*(1.12-.62*smoothstep(.38,.72,mer)),max(cl,.03)),fL*smoothstep(1.,.93,r2)); } }
+            float mer=textureLod(grain,p*.13+.31,0.).r*.7+textureLod(grain,p*.4+.6,0.).g*.3; c=mix(c,mix(c*.8,vec3(.56,.55,.5)*(1.12-.62*smoothstep(.38,.72,mer)),max(cl,.03)),fL*smoothstep(1.,.93,r2)); } }
         float k=nuages(n)*fin; if(k>.003){ float o=textureLod(grain,n.xz/(y+.2)*vec2(.05,.135)+g1+as*.02,0.).a, e=clamp(.62-o*.45+k*.2,0.,1.);
-          vec3 cj=mix(mix(bas,haut,.4)*.92,vec3(1.28,1.2,1.07),e), cs=mix(mix(haut,vec3(.34,.17,.17),.55),mix(halo,vec3(1.,.42,.22),.35)*1.02,e*(.35+.65*vers)), cn=mix(haut*.8,vec3(.075,.095,.125)+vec3(.12,.14,.16)*pow(l,6.)*fL,e);
+          vec3 cj=mix(mix(bas,haut,.4)*.92,vec3(1.28,1.2,1.07),e), cs=mix(mix(haut,vec3(.34,.17,.17),.55),mix(halo,vec3(1.,.42,.22),.35)*1.02,e*(.35+.65*vers)), cn=mix(haut*.8,vec3(.042,.054,.073)+vec3(.028,.033,.039)*pow(l,8.)*fL,e);
           vec3 cc=mix(mix(cj,cs,soir),cn,nuit)+halo*pow(s,14.)*.35*fS; c=mix(c,cc,k*mix(.88,.7,nuit)); }
+        // mirage : trois places autour de l'horizon ; chacune vient et s'efface à son heure, et par morceaux
+        if(mir>.005&&y<.1){ float az1=atan(n.z,n.x)*.4775+.016, id=floor(az1), x=fract(az1), h=(y-.016)/.062;
+          float vu=smoothstep(.35,.75,.5+.5*sin(tm*.045+id*2.1))*smoothstep(.25,.6,textureLod(grain,vec2(az1*1.7+tm*.0011,tm*.0016+id*.3),0.).r);
+          if(vu>.01&&abs(x-.5)<.13){ float o=sin(y*900.-tm*2.1+sin(x*60.+tm*.7)*1.6)*.5+(textureLod(grain,vec2(x*3.,y*9.-tm*.03),0.).g-.5)*1.6; vec2 q=vec2(x*4.-1.5+o*.0016,h+o*.012);
+            float bordx=smoothstep(0.,.03,q.x)*smoothstep(1.,.97,q.x), s=h>0.?textureLod(reve,vec2(q.x,max(q.y,.02)),0.).a*(1.-.45*h):textureLod(reve,vec2(q.x+o*.003,max(-q.y*3.2,.02)),0.).a*.55*smoothstep(-.26,-.08,h);
+            float eau=smoothstep(-.26,-.12,h)*smoothstep(.05,-.03,h)*smoothstep(.0,.16,q.x)*smoothstep(1.,.84,q.x)*(.6+.4*o); s*=bordx*smoothstep(1.2,.8,h);
+            c+=mir*vu*(c*eau*vec3(.02,.05,.08)*bordx+(mix(bas,haut,.75)*.8-c)*s*.5); } }
       }
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
@@ -179,7 +198,7 @@ function leCiel(t) {
   const h = etat.heure % 24, u = cielU, d = jour.dir, soir = Math.max(lisse(16.6, 20, h), 1 - lisse(6, 8.5, h)), n = jour.nuit; u.soir.value = soir; u.nuit.value = n; u.aube.value = h < 12 ? 1 : 0;
   // le soleil suit la lumière, puis descend jusqu'à l'horizon quand la nuit prend le relais ; la lune est là où vient la clarté de la nuit
   const l = Math.hypot(d.x, d.z) || 1, ht = Math.atan2(d.y, l), b = h > 12 ? lisse(17.6, 20.4, h) : 1 - lisse(5.8, 8, h), e = (n > .5 ? .24 : ht) * (1 - b) - .03 * b; u.sol.value.set(d.x / l * Math.cos(e), Math.sin(e), d.z / l * Math.cos(e)); u.fS.value = 1 - lisse(.3, .5, n);
-  { const v = ((h + 6) % 24) / 11.5, el = .08 + .125 * Math.sin(borne(v - .1, 0, 1) * pi); u.lune.value.set(d.x / l * Math.cos(el), Math.sin(el), d.z / l * Math.cos(el)); } /* même azimut que la clarté, mais assez bas pour la voir : la caméra ne lève jamais les yeux */ u.fL.value = lisse(.55, .95, n);
+  { const v = ((h + 6) % 24) / 11.5, el = .08 + .125 * Math.sin(borne(v - .1, 0, 1) * pi); u.lune.value.set(d.x / l * Math.cos(el), Math.sin(el), d.z / l * Math.cos(el)); } /* même azimut que la clarté, mais assez bas pour la voir : la caméra ne lève jamais les yeux */ u.fL.value = lisse(.55, .95, n); u.mir.value = mirage.la ? 1 - .93 * n : 0;
   u.couv.value = .46 + .1 * Math.sin(h * .9 + 1.3) + .05 * Math.sin(t * .011); const g = t * .00105; u.g1.value.set(-g % 1, .13); u.g2.value.set(-(g * 1.25) % 1, .57 + g * .1 % 1); u.fin.value = 1;
   MR.makeRotationAxis(AXE, h / 24 * 2 * pi).multiply(INC); u.tourne.value.setFromMatrix4(MR); etoiles.visible = n > .5; etoiles.geometry.setDrawRange(0, etat.leger ? 1800 : 6500); etoiles.material.uniforms.px.value = rendu.getPixelRatio();
 }
@@ -188,10 +207,10 @@ export function atmosphere(dt, t, vise, abri) {      // abri : on visite une rui
   if (essaiAtmo.eteint) return;
   T0.value = t % 3600; souffle(dt, t); flotte.value.set((flotte.value.x + dt * (2.5 + 11 * vent.force)) % (20 * pi), borne(.15 + vent.force * 1.5, 0, 1)); leCiel(t); etoileFilante(dt); volent(dt, t);
   const dir = cam.getWorldDirection(V), lh = Math.hypot(dir.x, dir.z) || 1, av = Math.min(28, cam.position.distanceTo(vise)), cx = cam.position.x + dir.x / lh * av, cz = cam.position.z + dir.z / lh * av;
-  { const c = COULS.value.copy(scene.fog.color).lerp(soleil.color, .32); c.multiply(TEINTE).multiplyScalar(1.02 - jour.nuit * .5); BR.value = scene.fog.density; }
+  { const c = COULS.value.copy(scene.fog.color).lerp(soleil.color, .32); c.multiply(TEINTE).multiplyScalar(1.02 - jour.nuit * .74); BR.value = scene.fog.density; }
   { const bas = 1 - lisse(28, 55, cam.position.y - sol(cx, cz)), f = abri ? 0 : lisse(.16, .9, vent.force) * bas, L = nappe.L; L[0].visible = f > .02; L[1].visible = f > .15 && !etat.leger && norme(cx, cz) > R - 6; nappe.u.f.value = f; if (f > .02 && Math.hypot(cx - nappe.x, cz - nappe.z) > 16) etale(cx, cz); const o = nappe.u.o.value; o.set(vent.loin * .025 % 2, vent.loin * .0125 * .8 % 1, 0); }
   tourbillon(dt, t, cx, cz); poussieres(dt, t, cx, cz); roulent(dt, t, cx, cz); volutes.o.visible = !abri; if (abri) roulants.bu.visible = roulants.pa.visible = trombe.visible = false;
-  const h = etat.heure; chaud.value = calme || etat.leger ? 0 : lisse(10, 12.2, h) * (1 - lisse(15.2, 17.2, h)) * (1 - lisse(20, 45, cam.position.y)); { const rt = composeur.renderTarget2, v = chaud.value > 0; if (v !== !!rt.depthTexture) { rt.dispose(); rt.depthTexture = v ? prof : null; } }   // la profondeur n'est gardée qu'aux heures chaudes
+  const h = etat.heure; chaud.value = calme || etat.leger ? 0 : lisse(10, 12.2, h) * (1 - lisse(15.2, 17.2, h)) * (1 - lisse(20, 45, cam.position.y)); { const rt = composeur.renderTarget2, v = chaud.value > 0 || finale.uniforms.contact.value > 0; if (v !== !!rt.depthTexture) { rt.dispose(); rt.depthTexture = v ? prof : null; } }   // la profondeur n'est gardée qu'aux heures chaudes ou pour l'ombrage
   if (chaud.value) { V.set(cam.position.x + dir.x / lh * 1000, cam.position.y, cam.position.z + dir.z / lh * 1000).project(cam); hor.value = V.y * .5 + .5; }
 }
 // Essais et mesures seulement : eteindre(true) remet le ciel d'avant et cache tout le reste, pour comparer les temps dans la même page

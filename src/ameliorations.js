@@ -9,6 +9,8 @@ export const RANGS = {
   'Arroseurs auto': [['w_arroseur', (i) => [2, 8].includes(i % 13)]], 'Caniveaux': [['w_caniveau', un(13, 4)]], 'Gouttières filtrantes': [['w_gouttiere', un(13, 6)]], 'Réseau hydraulique': [['w_tuyau', tous]], 'Chemin de ronde': [['w_ronde', tous], ['w_echelle', un(6, 1)]],
   'Lance-grenades': [['w_lance_grenades', pres(3, -4)]], 'Tourelle lance-eau': [['w_tourelle_eau', pres(1, -2)]], 'Conduit d’aération': [['p_conduit', pres(0)]],
 };
+// Contre l'intérieur du mur, à quelques endroits : [pièce, pans]. Des pans libres : ni porte, ni échelle, ni poutres, ni étai, ni gouttière, et du champ devant les maisons
+export const PIED = { 'Fondations': [['w_fondations', [3, 14, 18, 28, 38, 47]], ['w_fondations2', [2, 11, 16, 20, 34, 44, 48]]] };
 // Une construction plus poussée remplace à l'œil celles qui la suivent dans sa ligne : le mur garde une seule façade, un seul faîte.
 // Les équipements ont chacun leur pan (un sur treize) : ils ne se recouvrent jamais.
 export const REMPLACE = [['Muraille évolutive', 'Grogro mur', 'Troisième couche', 'Seconde couche', 'Remparts avancés'], ['Muraille à pointes', 'Muraille rasoir', 'Barbelés'], ['Bétonnade', 'Contreplaqué'], ['Cloison épaisse', 'Cloison métallique', 'Cloison en bois'], ['Palissade', 'Barrières'], ['Roquette foreuse', 'Foreuse améliorée', 'Foreuse puits'], ['Piston calibré', 'Piston-verrou']];

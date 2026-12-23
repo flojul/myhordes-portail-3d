@@ -9,7 +9,7 @@ import { FRAPPE, O, bras, penche, pivote } from './postures.js';
 import { jette, jetsDans, animeGestes, combat, avanceCombat, finCombat, poseMort, DUREE } from './gestes.js';
 import { hache } from './jeu.js';
 import { E, N, S, O as W } from './ruine-etat.js';
-import { LIEUX, PIECES, EAUX } from './ruine-decors.js';
+import { DU_JEU, LIEUX, PIECES, EAUX } from './ruine-decors.js';
 import { ecran } from './ruine-ecran.js';
 import * as TX from './ruine-textures.js';
 import v11 from '../assets/modeles/v11.glb';
@@ -101,8 +101,8 @@ function salit(T, r, x, z, ry, fort) {
 function mur(T, r, x, z, ry, type = 'mur') { const n = `${L.p}_${type}`; if (type === 'mur') { const v = r() * L.murs | 0; if (!T.piece(n + v, x, z, ry)) T.piece(n + '0', x, z, ry); } else T.piece(n, x, z, ry); }
 // Un tronçon : status et tileset du jeu, rien de plus. cx, cz : sa place depuis l'entrée ; cor : bits des couloirs
 function troncon(z, cx, cz) {
-  const { tile, door, deco } = z.tileset, cor = tile < 0 ? S : tile, T = new Lot(cx * PAS, cz * PAS), r = alea(hache('t' + z.status.rid + ',' + deco)), a = (d) => !!(cor & d), T2 = Object.assign(T, { cx0: cx, cz0: cz, cor, porte: door, entree: tile < 0, amorces: {}, points: [], corps: [] });
-  const bit = (i) => (deco >>> (i - 1)) & 1, autre = (i) => (deco >>> (i + 15)) & 1, pD = door && PORTES[door.t];
+  const { tile, door, deco } = z.tileset, cor = tile < 0 ? S : tile, T = new Lot(cx * PAS, cz * PAS), r = alea(hache('t' + z.status.rid + ',' + (P.reel ? 0 : deco))), a = (d) => !!(cor & d), T2 = Object.assign(T, { cx0: cx, cz0: cz, cor, porte: door, entree: tile < 0, amorces: {}, points: [], corps: [] });
+  const bit = (i) => (deco >>> (i - 1)) & 1, autre = (i) => (deco >>> (i + 15)) & 1, pD = door && PORTES[door.t], jeu = P.reel && DU_JEU[P.lieu], dit = (i) => bit(i) && (jeu[i + 'ab'[autre(i)]] || jeu[i]);      // jeu : en vraie partie, seulement ce que le jeu dessine, là où il le dessine
   const ouvert = (x, y) => Math.abs(x) <= M && Math.abs(y) <= M || a(E) && x > 0 && Math.abs(y) <= M || a(W) && x < 0 && Math.abs(y) <= M || a(S) && y > 0 && Math.abs(x) <= M || a(N) && y < 0 && Math.abs(x) <= M;
   const ombre = (x, y) => { let p = 0; for (let i = 0; i < 8; i++) for (const d of [.12, .3, .5]) p += ouvert(x + Math.cos(i * pi / 4) * d, y + Math.sin(i * pi / 4) * d) ? 1 : 0; return .3 + .7 * p / 24; };
   T.dalle('sol', 0, 0, B, B, ombre); const libres = [];
@@ -114,16 +114,22 @@ function troncon(z, cx, cz) {
   }
   // Les décors que le jeu tire (32 bits : seize places, deux variantes), traduits dans le vocabulaire de chaque lieu
   let morts = 0; const meuble = new Set();
-  for (const [x, y, ry, b, n] of libres) {
-    const s = Math.sin(ry), c = Math.cos(ry), voulu = b && bit(b) && L.deco[b]?.[autre(b)]; if (voulu === 'mort') { if (morts++ < 1) T.corps.push(assis(x + s * .32, y + c * .32, ry, r)); T.tache(5, x + s * .013, 1.0, y + c * .013, 1.5, 0, SANG[0], .95, ry); T.tache(0, x + s * .6, .008, y + c * .6, 1.3, r() * 6, SANG[1], .95); continue; }
-    if (voulu) { const [m, e = .02] = [].concat(voulu); T.piece(m, x + s * e, y + c * e, ry); if (e > .1) meuble.add(b); } else if (r() < .62) { const m = tireP(r, L.mural); if (m) T.piece(m, x + s * .01, y + c * .01, ry); } salit(T, r, x, y, ry, T.entree ? .4 : 1);
+  for (let [x, y, ry, b, n] of libres) {
+    const s = Math.sin(ry), c = Math.cos(ry), exact = jeu && b && dit(b), voulu = jeu ? exact : b && bit(b) && L.deco[b]?.[autre(b)]; if (exact?.[0] === 'corps') { T.tache(5, x + s * .013, 1.0, y + c * .013, 1.5, 0, SANG[0], .95, ry); continue; } if (exact) { if (c > -.5 && c < .5) y = exact[2]; else x = exact[2]; } if (voulu === 'mort') { if (morts++ < 1) T.corps.push(assis(x + s * .32, y + c * .32, ry, r)); T.tache(5, x + s * .013, 1.0, y + c * .013, 1.5, 0, SANG[0], .95, ry); T.tache(0, x + s * .6, .008, y + c * .6, 1.3, r() * 6, SANG[1], .95); continue; }
+    if (exact?.[0] === 'h_lit') { T.piece('h_lit', x + s * .6, y - .85, 0, .85); T.tache(2, x + s * .6, .6, y - .1, .95, r() * 6, SANG[0], .95); meuble.add(b); } else if (voulu) { const [m, e = .02] = [].concat(voulu), g = exact && { b_trappe: [1.5, -.8], c_grille: [1.6, .2] }[m]; T.piece(m, x + s * e, y + c * e, ry, ...(g || [])); if (exact && m === 'b_tuyaux') { T.tache(6, x + s * .6, .009, y + c * .6, 1.7, r() * 6, '#33561c', .95); T.tache(6, x + s * .014, 1.1, y + c * .014, 1.7, r() * 6, '#33561c', .95, ry); } if (e > .1) meuble.add(b); } else if (r() < .62) { const m = tireP(r, L.mural); if (m && !(jeu && /tuyaux|trappe/.test(m))) T.piece(m, x + s * .01, y + c * .01, ry); } salit(T, r, x, y, ry, T.entree ? .4 : 1);
   }
+  if (jeu) for (let i = 1; i < 17; i++) { const q = dit(i); if (q?.[0] === 'corps') gisant(T, r, ...q.slice(1)); } else {
   for (const d of [N, E, S, W]) if (a(d) && bit(SOLS[d])) { const [dx, dz] = SENS[d], x = dx * B + (r() - .5) * .5, y = dz * B + (r() - .5) * .5, q = L.deco[SOLS[d]]?.[autre(SOLS[d])] || 'taches'; auSol(T, r, q, x, y, () => morts++ < 1); }
-  [[5, -1, -1], [6, 1, -1], [11, -1, 1], [12, 1, 1]].forEach(([b, x, y]) => { if (T.entree || !bit(b)) return; const q = L.deco[b]?.[autre(b)] || 'taches'; if (q === 'corps') { const [cx2, cz2] = bras3(T, r); auSol(T, r, q, cx2, cz2, () => morts++ < 1); } else auSol(T, r, q, x * .55, y * .55); });
+  [[5, -1, -1], [6, 1, -1], [11, -1, 1], [12, 1, 1]].forEach(([b, x, y]) => { if (T.entree || !bit(b)) return; const q = L.deco[b]?.[autre(b)] || 'taches'; if (q === 'corps') { const [cx2, cz2] = bras3(T, r); auSol(T, r, q, cx2, cz2, () => morts++ < 1); } else auSol(T, r, q, x * .55, y * .55); }); }
   { const n = 2 + (r() * 3 | 0); for (let i = 0; i < n; i++) { const d = [0, N, E, S, W].filter((q) => !q || a(q))[r() * 5 | 0] || 0, [dx, dz] = SENS[d] || [0, 0], k = (r() < .5 ? -1 : 1) * (.45 + r() * .4), l = (r() - .5) * 1.6, x = dx * B + (dz ? k : l), y = dz * B + (dz ? l : k); if (ouvert(x, y)) T.piece(menu(tireP(r, L.debris)), x, y, r() * 6.28, .8 + r() * .4); } }
   if (r() < .5 && !T.entree) { const d = [N, E, S, W].filter(a)[r() * 4 | 0]; if (d) { const [dx, dz] = SENS[d]; T.piece(r() < .5 ? 'c_neon_pendu' : 'c_cables', dx * B, dz * B, dx ? pi / 2 : 0); } }
   if (!T.lum.length && !T.entree && libres.length && r() < L.vif) { const [x, y, ry] = libres[r() * libres.length | 0], s = Math.sin(ry), c = Math.cos(ry); T.piece(tireP(r, L.lampes), x + s * .02, y + c * .02, ry); }
   if (pD) T.seuil = [pD[0] + Math.sin(pD[2]) * .62, pD[1] + Math.cos(pD[2]) * .62, pD[2]]; else if (T.entree) T.seuil = [0, -.35, 0]; T.r = r; T.pose(MT[P.lieu]); return T;
+}
+// Un corps dessiné par le jeu : son milieu, la direction de sa tête, et la traînée de sang jusqu'à l'endroit d'où il a rampé
+function gisant(T, r, x, y, hx, hy, rampe) {
+  const n = Math.hypot(hx, hy), u = hx / n, v = hy / n; T.corps.push(neuf(x - u * .8, y - v * .8, Math.atan2(-u, -v), r, { tombe: 9, decor: true, loge: true, T: foule[T.corps.length % foule.length] })); T.tache(r() < .6 ? 0 : 2, x + u * .3, .007 + r() * .004, y + v * .3, 1.2 + r() * .5, r() * 6.28, SANG[r() * 4 | 0], .94);
+  if (rampe) for (let i = 0; i < 4; i++) T.tache(i % 2 ? 2 : 0, x - u * (.75 + i * .45), .011 + i * .001, y - v * (.75 + i * .45), .72 - i * .09, u ? 0 : pi / 2, '#5a0c10', .95, null, 1.9);
 }
 // Un corps gît dans une branche du couloir, jamais au croisement où l'on s'arrête
 function bras3(T, r) { const D = [N, E, S, W].filter((d) => T.cor & d), [dx, dz] = SENS[D[r() * D.length | 0]] || [0, 0], l = 1.75 + r() * .8, u = (r() - .5) * .7; return [dx * l + dz * u, dz * l + dx * u]; }
@@ -149,10 +155,10 @@ function salle(z) {
 
 /* ---------- Les corps : réserve partagée entre zombies debout, tués et cadavres du décor ---------- */
 let zs = [], decM = 0; const marches = (T) => Object.keys(T.c.clips).filter((n) => /^marche\d/.test(n));
-function neuf(x, z, cap, r, plus = {}) { const T = foule[r() * foule.length | 0], b = r() < .6 ? '~bas' : r() < .5 ? '~un' : '', ms = marches(T).filter((n) => !n.includes('~')); return { T, x, z, cap, s: .95 + r() * .12, ph: r() * 40, pas: r() * 4, marche: ms[r() * ms.length | 0] + b, repos: `repos${r() * 2 | 0}` + b, m: 1, gr: r(), col: new THREE.Color().setHSL(r() * .1 + .04, .12 + r() * .15, .5 + r() * .3), ...plus }; }
+function neuf(x, z, cap, r, plus = {}) { const T = plus.T || foule[r() * foule.length | 0], b = r() < .6 ? '~bas' : r() < .5 ? '~un' : '', ms = marches(T).filter((n) => !n.includes('~')); return { T, x, z, cap, s: .95 + r() * .12, ph: r() * 40, pas: r() * 4, marche: ms[r() * ms.length | 0] + b, repos: `repos${r() * 2 | 0}` + b, m: 1, gr: r(), col: new THREE.Color().setHSL(r() * .1 + .04, .12 + r() * .15, .5 + r() * .3), ...plus }; }
 const couche = (x, y, r) => neuf(x, y, r() * 6.28, r, { tombe: 9, decor: true }), assis = (x, y, ry, r) => neuf(x, y, ry + pi + (r() - .5) * .8, r, { tombe: 9, decor: true });
 function peuple(T, z, venu) {                                    // les vivants attendent dans le noir, loin de la main par laquelle on arrive
-  T.zs = T.corps.map((q) => (q.x += X0 + T.cx, q.z += Z0 + T.cz, q)); const r = T.r || alea(3), n = z.status.zombies, k = T.memoire; if (T.salle) return; if (z.zs) { T.zs.push(...posesJeu(T, z.zs, r)); return; } const bras2 = [N, E, S, W].filter((d) => T.cor & d && d !== venu), L2 = bras2.length ? bras2 : [0];
+  T.zs = T.corps.map((q) => (q.x += X0 + T.cx, q.z += Z0 + T.cz, q.loge ? couloir(T, q) : q)); const r = T.r || alea(3), n = z.status.zombies, k = T.memoire; if (T.salle) return; if (z.zs) { T.zs.push(...posesJeu(T, z.zs, r)); return; } const bras2 = [N, E, S, W].filter((d) => T.cor & d && d !== venu), L2 = bras2.length ? bras2 : [0];
   for (let i = 0; i < n.killed; i++) { const [x, y] = bras3(T, r); T.zs.push(couloir(T, neuf(X0 + T.cx + x, Z0 + T.cz + y, r() * 6.28, r, { tombe: 9 }))); }
   for (let i = 0; i < n.active; i++) { const [dx, dz] = SENS[L2[i % L2.length]] || [0, 0], l = 1.0 + r() * 1.7 + (i >= L2.length ? .7 : 0), u = (r() - .5) * 1.1; T.zs.push(neuf(X0 + T.cx + dx * l + dz * u, Z0 + T.cz + dz * l + dx * u, r() * 6.28, r, { vif: true, eveil: .5 + r() * 1.3, loin: 1.15 + r() * .35 + i * .16 })); } void k;
 }
@@ -216,7 +222,7 @@ function mailleFaisceau() {
 }
 
 /* ---------- Avancer ---------- */
-const marche = (L2, v, suivi) => new Promise((fin) => { R.marche = { L: L2, i: 0, v, fait: 0, suivi, fin }; }), attend = (s) => new Promise((f) => R.apres.push([s, f])), VIT = 2.75;
+const marche = (L2, v, suivi) => new Promise((fin) => { R.marche = { L: L2, i: 0, v, fait: 0, suivi, fin }; }), attend = (s) => new Promise((f) => R.apres.push([s, f])), VIT = 2.75, VITR = 4.2, AVANCE = .62;      // VITR, AVANCE : vraie partie, au rythme du jeu ; on s'avance de 62 % du pas pendant que son image glisse
 const monde = (T, x, z) => [X0 + T.cx + x, Z0 + T.cz + z], local = (T) => [moi.pos.x - X0 - T.cx, moi.pos.z - Z0 - T.cz];
 const cerne = () => { const s = P.R.zone().status; return s.zombies.active > 0 && !s.escaping; };
 // Un pas : le jeu dit si c'est permis, puis on marche jusqu'au tronçon suivant, construit pendant que l'on part
@@ -234,7 +240,7 @@ const perdu = () => R.ferme || !R.actif;      // plus d'air pendant le geste : l
 async function passage(a) {
   const T = R.t; R.occupe = true; R.saute = true; R.E.libere(); R.E.maj(); if (T.salle) await marche([monde(T, 0, 2.9)], VIT); else if (T.seuil) { const [sx, sz, ry] = T.seuil, [x, y] = local(T), L2 = []; if (Math.hypot(x - sx, y - sz) > .3) { if (Math.abs(sx) > 1.2) { if (Math.abs(y) > 1.2) L2.push([0, 0]); L2.push([sx, 0]); } L2.push([sx, sz]); } L2.push([sx - Math.sin(ry) * .7, sz - Math.cos(ry) * .7]); await marche(L2.map((p) => monde(T, ...p)), VIT); }
   await R.E.voile(true, .3); if (perdu()) return; if (!await P.R.bouge(...a.bouge)) { if (perdu()) return; await R.E.voile(false, .3); R.occupe = R.saute = false; return R.E.maj(); } const z = P.R.zone(), dedans = a.bouge[3] === 1; for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); R.t = null;
-  const T2 = R.t = dedans ? salle(z) : troncon(z, a.bouge[2] ? T.cx0 + 40 : R.dehors.cx, a.bouge[2] ? T.cz0 : R.dehors.cz); if (dedans) R.dehors = { cx: T.cx0, cz: T.cz0 }; peuple(T2, z, 0); const [sx, sz, ry] = dedans ? [0, 2.7, pi] : T2.seuil || [0, 0, 0], u = Math.sin(ry), w = Math.cos(ry); placeMoi(T2, sx - u * (dedans ? 0 : .3), sz - w * (dedans ? 0 : .3), dedans ? pi : ry); cale(); await attend(.12); if (perdu()) return; R.E.maj(); R.E.voile(false, .45);
+  const T2 = R.t = dedans ? salle(z) : troncon(z, a.bouge[2] ? 0 : R.dehors.cx, a.bouge[2] ? 0 : R.dehors.cz); if (dedans) R.dehors = { cx: T.cx0, cz: T.cz0 }; peuple(T2, z, 0); const [sx, sz, ry] = dedans ? [0, 2.7, pi] : T2.seuil || [0, 0, 0], u = Math.sin(ry), w = Math.cos(ry); placeMoi(T2, sx - u * (dedans ? 0 : .3), sz - w * (dedans ? 0 : .3), dedans ? pi : ry); cale(); await attend(.12); if (perdu()) return; R.E.maj(); R.E.voile(false, .45);
   const s = z.status.zombies.active; if (dedans) await marche([monde(T2, 0, 1.35)], 1.6); else if (!s || P.reel) await marche([monde(T2, sx + u * .1, sz + w * .1), ...(Math.abs(sx) > 1.2 ? [monde(T2, sx, 0)] : []), monde(T2, 0, 0)], 1.9); if (perdu()) return; R.occupe = R.saute = false; R.suite = null; if (s) surpris(z); R.E.maj();
 }
 async function fais(a) {
@@ -261,8 +267,8 @@ let vueX = 0, vueZ = 0; const cale = () => { const T = R.t; vueX = X0 + T.cx; vu
 export async function entre(partie, joueur, fini) {
   R.finiF = fini; const E2 = R.E ||= Object.assign(ecran({ pas, fais, menu: joueur.menu }), { etat: () => R }); E2.classique = joueur.classique; await E2.voile(true, calme ? .15 : .55); pret ||= prepare(); try { await pret; } catch (e) { pret = null; E2.voile(false, .5); throw e; } P = partie; L = LIEUX[P.lieu]; R.partie = P; if (!torche) Sc.add(torche = mailleTorche(), faisceau = mailleFaisceau());
   if (!moi || moi.nom !== joueur.corps) { if (moi) Sc.remove(moi.T.m); const T = new Troupe(joueur.corps); Sc.add(T.m); ajouteGestes(joueur.corps, [...GESTES(joueur.marche), FRAPPE]); moi = { T, nom: joueur.corps, pos: new THREE.Vector3(), clip: 'r_repos', clip2: 'r_repos', deb: null, deb2: null, mix: 0, pas: 0, elan: 0, bas: 0 }; } Object.assign(moi, { taille: joueur.taille }); moi.T.tenue(...joueur.tenue); joueur.teinte(moi.T); moi.T.m.visible = true;
-  Object.assign(R, { actif: true, ferme: false, occupe: true, saute: false, suite: null, marche: null, duel: null, cherche: null, regard: null, vieux: null, apres: [], choc: 0, avant: { scene: passe.scene, cam: passe.camera, eclat: composeur.passes[1].strength, expo: rendu.toneMappingExposure } });
-  taille(); const z = P.R.zone(); R.dehors = { cx: 0, cz: 0 }; R.t = z.status.shifted ? salle(z) : troncon(z, 0, 0); peuple(R.t, z, 0); placeMoi(R.t, 0, P.reel ? 0 : -.75, 0); cale(); passe.scene = Sc; passe.camera = cam; composeur.passes[1].strength = .32; rendu.toneMappingExposure = 1.35; E2.ouvre(P);
+  Object.assign(R, { actif: true, ferme: false, occupe: true, saute: false, suite: null, marche: null, duel: null, cherche: null, regard: null, vieux: null, apres: [], choc: 0, avant: { scene: passe.scene, cam: passe.camera, eclat: composeur.eclat.strength, expo: rendu.toneMappingExposure } });
+  taille(); const z = P.R.zone(); R.dehors = { cx: 0, cz: 0 }; R.t = z.status.shifted ? salle(z) : troncon(z, 0, 0); peuple(R.t, z, 0); placeMoi(R.t, 0, P.reel ? 0 : -.75, 0); cale(); passe.scene = Sc; passe.camera = cam; composeur.eclat.strength = .32; rendu.toneMappingExposure = 1.35; E2.ouvre(P);
   image(.016, R.temps || 0, true); rendu.setRenderTarget(etat.leger ? null : composeur.readBuffer); const essaiM = toutesMatieres(), f = rendu.compileAsync(Sc, cam); rendu.setRenderTarget(null); R.prepare = true; try { await f; } finally { R.prepare = false; } dessine(.016, true); Sc.remove(essaiM); essaiM.children[0].geometry.dispose(); joueur.pose?.(); E2.voile(false, .9); await marche([monde(R.t, 0, .1)], 1.5); R.occupe = false; E2.maj();
 }
 // Vraie partie : le jeu a déjà bougé, la scène le suit. q : { genre, d, l, lue (le tronçon, dès qu'il est lu), presse(), passe(z) }. Rend faux si le tronçon n'a pas pu être lu.
@@ -270,12 +276,12 @@ export async function rejoue(q) {
   if (!R.actif || R.ferme) return false; const lu = async () => { const z = await q.lue; return !!z && !R.ferme && R.actif && q.passe(z); }; P.R.bouge = lu; const T = R.t;
   if (q.genre === 'surplace') return surplace(q); if (q.genre === 'piece' || q.genre === 'dehors' || q.genre === 'etage' && T.seuil) { if (!T.salle && !T.seuil) return fondu(lu); await passage({ bouge: q.genre === 'etage' ? [0, 0, q.l, 0] : [0, 0, 0, q.genre === 'piece' ? 1 : -1] }); return !!(await q.lue); }
   if (q.genre !== 'pas' || T.salle || !(T.cor & q.d)) return fondu(lu); const [dx, dz] = SENS[q.d], v = INV[q.d], [x, y] = local(T), C = Math.hypot(x, y) > .4 && (dx ? Math.abs(y) : Math.abs(x)) > .35 ? [monde(T, 0, 0)] : [];
-  R.occupe = true; const part = marche([...C, monde(T, dx * PAS * .46, dz * PAS * .46)], VIT); if (!await lu()) { if (perdu()) return false; await part; R.occupe = false; return false; } const z = P.R.zone(), T2 = troncon(z, T.cx0 + dx, T.cz0 + dz); if (!T2.amorces[v]) { T2.oublie(); await part; return fondu(lu); }
-  peuple(T2, z, v); T.amorces[q.d].g.visible = false; T2.amorces[v].g.visible = false; R.vieux = T2; await part; if (perdu()) return false; R.t = T2; R.vieux = T; await marche([monde(T2, 0, 0)], VIT * (q.presse() ? 2.6 : 1.5)); if (perdu()) return false;
+  R.occupe = true; const part = marche([...C, monde(T, dx * PAS * AVANCE, dz * PAS * AVANCE)], VITR); if (!await lu()) { if (perdu()) return false; await part; R.occupe = false; return false; } const z = P.R.zone(), T2 = troncon(z, T.cx0 + dx, T.cz0 + dz); if (!T2.amorces[v]) { T2.oublie(); await part; return fondu(lu); }
+  peuple(T2, z, v); T.amorces[q.d].g.visible = false; T2.amorces[v].g.visible = false; R.vieux = T2; await part; if (perdu()) return false; R.t = T2; R.vieux = T; await marche([monde(T2, 0, 0)], VITR * (q.presse() ? 1.7 : 1.2)); if (perdu()) return false;
   R.vieux = null; for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); T2.amorces[v].g.visible = true; R.occupe = false; if (z.status.zombies.active && !calme) R.choc = 1; return true;
 }
 async function fondu(lu) {
-  R.occupe = R.saute = true; await R.E.voile(true, .3); const ok = !perdu() && await lu(); if (perdu()) return false; if (ok) { const z = P.R.zone(), T = R.t; for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); R.t = z.status.shifted ? salle(z) : troncon(z, T.cx0 + 40, T.cz0); R.dehors = { cx: T.cx0 + 40, cz: T.cz0 }; peuple(R.t, z, 0); placeMoi(R.t, 0, 0, 0); cale(); }
+  R.occupe = R.saute = true; await R.E.voile(true, .3); const ok = !perdu() && await lu(); if (perdu()) return false; if (ok) { const z = P.R.zone(), T = R.t; for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); R.t = z.status.shifted ? salle(z) : troncon(z, 0, 0); R.dehors = { cx: 0, cz: 0 }; peuple(R.t, z, 0); placeMoi(R.t, 0, 0, 0); cale(); }
   await R.E.voile(false, .45); R.occupe = R.saute = false; return ok;
 }
 async function surplace(q) {      // un zombie est tombé, une serrure a cédé
@@ -287,7 +293,7 @@ export async function sort(force = false) {
   if (!R.actif || R.ferme) return; R.ferme = true; R.occupe = true; R.E.maj(); let t = ''; if (!force) { await marche([monde(R.t, 0, -.95)], VIT); if (!P.fin(false)) { R.ferme = R.occupe = false; return R.E.maj(); } } else { t = P.fin?.(true); R.marche = null; }
   const rouge = force && !P.reel; await R.E.voile(true, rouge ? 1.1 : .5, rouge ? 'rouge' : ''); fermeTout(); R.finiF(force, t); await R.E.voile(false, .8);
 }
-function fermeTout() { if (!R.actif) return; R.actif = false; if (R.duel) finCombat(R.duel); R.E.cache(); for (const T of [R.t, R.vieux]) if (T) { for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); } R.t = R.vieux = null; R.duel = R.marche = null; passe.scene = R.avant.scene; passe.camera = R.avant.cam; composeur.passes[1].strength = R.avant.eclat; rendu.toneMappingExposure = R.avant.expo; jetsDans(R.avant.scene); }
+function fermeTout() { if (!R.actif) return; R.actif = false; if (R.duel) finCombat(R.duel); R.E.cache(); for (const T of [R.t, R.vieux]) if (T) { for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); } R.t = R.vieux = null; R.duel = R.marche = null; passe.scene = R.avant.scene; passe.camera = R.avant.cam; composeur.eclat.strength = R.avant.eclat; rendu.toneMappingExposure = R.avant.expo; jetsDans(R.avant.scene); }
 
 /* ---------- Boucle ---------- */
 const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), rayon = new THREE.Raycaster(), souris = new THREE.Vector2(); let air = 1;
@@ -299,7 +305,7 @@ export function image(dt, t, seul) {
   if (R.duel) { const D = R.duel, fini = !avanceCombat(D, dt); if (fini) { R.duel = null; finCombat(D); } if (D.z.tombe != null) couloir(R.t, D.z, fini ? 1 : Math.min(1, dt * 9)); if (fini) { if (D.tue) { D.z.sang = 0; tacheMort(D.z); } R.finDuel?.(); } } if (R.duel?.touche && !R.duel.vu) { R.duel.vu = true; if (!calme) R.choc = .7; }
   animeMoi(dt, t); animeCorps(dt, t); animeGestes(dt); animeSang(dt);
   // La caméra : presque à la verticale, elle glisse d'un tronçon à l'autre avec le joueur
-  const T = R.t, k = R.occupe && R.marche && !R.saute ? .82 : T.salle ? .22 : .3, cx = X0 + T.cx, cz = Z0 + T.cz, bx = cx + (moi.pos.x - cx) * k, bz = cz + (moi.pos.z - cz) * k, a = Math.min(1, dt * 3.4); vueX += (bx - vueX) * a; vueZ += (bz - vueZ) * a; R.choc = Math.max(0, R.choc - dt * 1.6); const q = R.choc * R.choc * .16, h = cam.userData.h * (T.salle ? 1.17 : 1), ox = calme ? 0 : Math.sin(t * .37) * .05, oz = calme ? 0 : Math.sin(t * .53) * .04;
+  const T = R.t, k = R.occupe && R.marche && !R.saute ? .82 : T.salle ? .22 : .3, cx = X0 + T.cx, cz = Z0 + T.cz, bx = cx + (moi.pos.x - cx) * k, bz = cz + (moi.pos.z - cz) * k, a = Math.min(1, dt * (P.reel ? 6 : 3.4)); vueX += (bx - vueX) * a; vueZ += (bz - vueZ) * a; R.choc = Math.max(0, R.choc - dt * 1.6); const q = R.choc * R.choc * .16, h = cam.userData.h * (T.salle ? 1.17 : 1), ox = calme ? 0 : Math.sin(t * .37) * .05, oz = calme ? 0 : Math.sin(t * .53) * .04;
   cam.position.set(vueX + ox + Math.sin(t * 61) * q, Y0 + h, vueZ + .62 + oz + Math.cos(t * 53) * q); cam.up.set(0, 0, -1); cam.lookAt(vueX + ox * .4, Y0, vueZ + .02); vu.value.set(vueX - X0, vueZ - Z0, T.salle ? 5.6 : 3.7, T.salle ? 8 : 6.1);
   // L'air qui manque : la lampe faiblit, l'image se resserre et respire
   const o = lisse(s.timeout / 60); air += ((s.timeout < 60 ? .28 + .72 * o : 1) - air) * Math.min(1, dt * 2); const coup = calme ? 1 : 1 - .06 * Math.abs(Math.sin(t * 9.1) * Math.sin(t * 2.7)) - (Math.sin(t * .83) * Math.sin(t * 1.9 + 1) > .93 ? .4 * (Math.sin(t * 47) > 0) : 0) - (air < .9 && Math.sin(t * 23) * Math.sin(t * 3.1) > .55 ? .45 : 0); R.force = air * coup; lampe.intensity = R.lampe * R.force; halo.intensity = R.halo * (.55 + .45 * air); fond.intensity = R.fond * (L.clair || 1) * (T.salle ? 1.5 : 1);

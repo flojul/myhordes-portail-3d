@@ -4,9 +4,11 @@ import * as interieur from './ruine.js';
 import { REEL, signale } from './partie.js';
 import { E, N, S, O } from './ruine-etat.js';
 import { LIEUX } from './ruine-decors.js';
-import { forme, porte } from './ruine-lit.js';
+import { forme, porte, decors, decorsPremier, pretes } from './ruine-lit.js';
+// Le jeu fait glisser son image pendant une seconde. POSE : dès ce moment (ms depuis le changement de case), elle est à un point près de sa place, on lit la forme et la porte.
+// POSEE : elle ne bouge plus, seconde lecture et décors.
 // NET : une vraie image du jeu ressemble à sa tuile à .80 au moins, une image brouillée vers .30
-const BIT = { n: N, e: E, s: S, o: O }, INV = { [N]: S, [S]: N, [E]: O, [O]: E }, POSE = 1000, PATIENCE = 7000, NET = .65, bitsDe = (c) => ({ n: !!(c & N), e: !!(c & E), s: !!(c & S), w: !!(c & O) });
+const BIT = { n: N, e: E, s: S, o: O }, INV = { [N]: S, [S]: N, [E]: O, [O]: E }, POSE = 945, POSEE = 1035, PATIENCE = 7000, NET = .65, bitsDe = (c) => ({ n: !!(c & N), e: !!(c & E), s: !!(c & S), w: !!(c & O) });
 let H = null, P = null, but = null, vu = null, L = [], va = false, douteux = 0, calme = false;      // but : ce que le jeu affiche ; vu : ce que la scène montre
 
 /* ---------- De l'image et des boutons à un tronçon ---------- */
@@ -19,14 +21,14 @@ function zombies(m, q) {
   const zs = k && M.has(k) ? JSON.parse(M.get(k)) : []; if (!Array.isArray(zs) || zs.some((z) => !(z.x >= 0 && z.x <= 1 && z.y >= 0 && z.y <= 1))) return null; if (m.cerne && !zs.some((z) => !z.d)) return null;
   return { k, zs: zs.map((z) => ({ x: z.x, y: z.y, d: !!z.d })) };
 }
-const zone = (m, tile, door, zs) => { const active = m.piece ? 0 : zs.filter((z) => !z.d).length, c = tile < 0 ? S : tile; return { status: { rid: 'r' + m.ici, timeout: 300, paused: false, exit: null, shifted: m.piece, activity: 1, zombies: { active, killed: zs.length - active }, move: null, corridors: bitsDe(c), escaping: active > 0 && !m.cerne, entry: m.entree }, tileset: { tile, door, deco: 0 }, zs, sol: [] }; };
+const zone = (m, tile, door, zs, deco = 0) => { const active = m.piece ? 0 : zs.filter((z) => !z.d).length, c = tile < 0 ? S : tile; return { status: { rid: 'r' + m.ici, timeout: 300, paused: false, exit: null, shifted: m.piece, activity: 1, zombies: { active, killed: zs.length - active }, move: null, corridors: bitsDe(c), escaping: active > 0 && !m.cerne, entry: m.entree }, tileset: { tile, door, deco }, zs, sol: [] }; };
 const PIECE = { hospital: 'chambre', hotel: 'suite', bunker: 'dortoir' };      // le jeu montre la même pièce derrière toutes les portes d'un bâtiment
 // Une image rend un tronçon, ou null si quelque chose ne concorde pas
 let non = ''; const illisible = (t) => { non = t; return null; };
 export function lis(m, q) {
   if (!(m.lieu in LIEUX) || !m.ici || !m.px) return illisible('page incomplète'); const Z = zombies(m, q); if (!Z) return illisible('zombies incertains'); const connu = q.de?.id === m.ici && !q.de.zone.sansForme ? q.de.zone : null, dit = (z) => Object.assign(z, { cle: Z.k });
-  if (m.piece) return dit(Object.assign(zone(m, connu?.tileset.tile ?? S, { t: 7, l: 0, o: true, ...connu?.tileset.door, genre: PIECE[m.lieu] }, Z.zs), { sansForme: !connu }));
-  if (connu) { const d = connu.tileset.door; return dit(zone(m, connu.tileset.tile, d && { ...d, o: m.cerne ? d.o : !m.serrure }, Z.zs)); }
+  if (m.piece) return dit(Object.assign(zone(m, connu?.tileset.tile ?? S, { t: 7, l: 0, o: true, ...connu?.tileset.door, genre: PIECE[m.lieu] }, Z.zs, connu?.tileset.deco), { sansForme: !connu }));
+  if (connu) { const d = connu.tileset.door; return dit(zone(m, connu.tileset.tile, d && { ...d, o: m.cerne ? d.o : !m.serrure }, Z.zs, connu.tileset.deco)); }
   const f = forme(m.px, m.lieu); if (!(f?.sur >= NET)) return illisible(`image brouillée (${f?.sur.toFixed(2)})`); const a = [m.fl.n, m.fl.e, m.fl.s, m.fl.o], bas = 12, haut = 45; let c = 0; if (a.some((v) => v > bas && v < haut)) return illisible('flèches ' + a.map(Math.round)); a.forEach((v, i) => { if (v >= haut) c |= [N, E, S, O][i]; });      // une flèche à moitié visible bouge encore
   if (c ? m.cerne || c !== f.tuile && f.ecart > .03 : !m.cerne || f.ecart < .008) return illisible(`forme ${f.tuile} (${f.sur.toFixed(2)}, ${f.ecart.toFixed(3)}), flèches ${c}`); c ||= f.tuile;
   if (m.entree && c !== S || q.d && !(c & INV[q.d])) return illisible(`couloir ${c} impossible`); let d = null;
@@ -44,7 +46,7 @@ function recu(m) {
     const g = m.geste?.il < 9000 ? BIT[m.geste.d] : 0, meme = de?.id === m.ici, l = de?.zone?.tileset.door?.l; q.d = !meme && !de?.piece && g && de?.zone && (de.zone.tileset.tile < 0 ? S : de.zone.tileset.tile) & g ? g : 0; q.genre = meme ? (m.piece ? 'piece' : 'dehors') : q.d ? 'pas' : l ? 'etage' : 'fondu'; q.l = l; but = q; L.push(q); suis();
   }
   const q = but; if (!m.px) return q.zone || attend();
-  if (!q.zone) { if (performance.now() - q.t < (q.premier ? 0 : POSE)) return; const z = lis(m, q); if (!z) { q.lu = null; return attend(); } if (pareil(q.lu, z)) { accepte(q, z); q.t = performance.now(); return reste(); } q.lu = z; return; }
+  if (!q.zone) { if (!pretes(m.lieu) || !q.premier && m.depuis < POSE) return; const z = lis(m, q); if (!z) { q.lu = null; return attend(); } if (pareil(q.lu, z)) { if (!q.premier && m.depuis < POSEE) return; const { tile, door } = z.tileset; if (!m.piece && !(q.de?.id === m.ici && !q.de.zone.sansForme)) z.tileset.deco = (q.premier ? decorsPremier : decors)(m.px, m.lieu, tile < 0 ? S : tile, tile < 0, door?.t || 0, z.zs); accepte(q, z); q.t = performance.now(); return reste(); } q.lu = z; return; }
   // Sur place : un zombie tué, une serrure ouverte. Et de temps en temps, vérifier que la scène ressemble toujours à l'image du jeu.
   const z = lis(m, { ...q, de: { id: q.id, zone: q.zone } }); if (!z) return doute(); if (!m.piece && !m.cerne && !q.zone.sansForme) { const f = forme(m.px, m.lieu), c = m.entree ? S : z.tileset.tile; if (f.sur < NET || f.tuile !== c && f.ecart > .04) { non = f.sur < NET ? `image brouillée (${f.sur.toFixed(2)})` : `forme ${f.tuile} au lieu de ${c}`; return doute(); } }
   douteux = 0; if (!pareil(q.zone, z)) { if (!pareil(q.lu, z)) { q.lu = z; return; } const av = q.zone; accepte(q, z); L.push({ genre: 'surplace', lue: Promise.resolve(z), av, sig }); suis(); } reste();

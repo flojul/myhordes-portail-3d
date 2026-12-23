@@ -45,3 +45,13 @@ export const PIECES = {
     cuisine: { L: [['b_table', -1.2, -.8, 0], ['b_table', 1.2, -.7, .15], ['b_chaise', -1.7, .1, 2.8], ['b_chaise', .8, .2, 3.6], ['b_chaise', 1.6, -1.6, .2], nord('o_fourneau', -.6), nord('o_evier', 1.3), ouest('b_etagere', -.9), est('b_caisse', 1.4, .4), nord('b_cage_j', .4), ['o_bouteilles', -.2, -1.4, 0]], point: [-.6, -2.0, pi] },
   },
 };
+// Vraie partie : ce que le jeu dessine, et rien d'autre. Clé : place et variante du jeu (ExplorableRuinSkin). Meuble : [module, écart au mur, place le long du couloir en mètres] ; le lit est rangé le long du mur, l'oreiller au nord ;
+// corps : ['corps', x, z, vers où est la tête (x, z), traînée de sang]. Mètres depuis le milieu du tronçon ; les corps du milieu sont écartés de celui où l'on s'arrête.
+const corps = (x, z, hx, hz, t) => ['corps', x, z, hx, hz, t], meuble = (m, u) => { const [n, e = .02] = [].concat(m); return [n, e, u]; }, HG = [-.8, -.5], BD = [.8, .5], HD = [.6, -.7], HG2 = [-.6, -.7];
+export const DU_JEU = {
+  hospital: { '1a': corps(-.78, -1.75, -.2, -1), '3a': corps(.78, -1.75, .2, -1), '1b': ['h_lit', .6, -1.9], '3b': ['h_lit', .6, -1.9], 14: meuble(GRILLE, 2.15), 16: meuble(GRILLE, 2.15), '5a': corps(-.75, -.7, ...HG), '5b': corps(-.75, -.7, ...BD), '6a': corps(.75, -.7, ...HD), '6b': corps(.75, -.7, ...HG2), '8a': corps(-1.7, 0, ...HG2), '8b': corps(-1.7, 0, ...HD),
+    '9a': corps(1.95, 0, ...HD), '9b': corps(1.95, 0, ...HG2), '11a': corps(-.75, .7, ...BD), '11b': corps(-.75, .7, ...HG), '12a': corps(.75, .7, ...HG2), '12b': corps(.75, .7, ...HD) },
+  hotel: { 1: meuble(FLEURS, -1.6), 3: meuble(FLEURS, -1.6), '4a': meuble(PALMIER, -1.65), '4b': meuble(BANC, -2.0), '7a': meuble(PALMIER, 1.65), '7b': meuble(BANC, 1.95), 10: meuble(BANC, -2.0), 13: meuble(BANC, 1.95), '2a': corps(.1, -2.35, 0, -1, 1), '2b': corps(.4, -2.3, 0, -1), '15a': corps(0, 2.35, 0, 1, 1), '15b': corps(-.35, 2.25, 0, 1),
+    '8a': corps(-2.35, .1, -1, 0, 1), '8b': corps(-1.7, 0, -1, 0), '9a': corps(2.35, .1, 1, 0, 1), '9b': corps(2.1, 0, 1, 0), '5a': corps(-.75, -.7, -1, 0), '5b': corps(-.75, -.7, 1, 0), '6a': corps(.85, -.7, -1, 0), '6b': corps(.85, -.7, 1, 0), '11a': corps(-.75, .7, 1, 0), '11b': corps(-.75, .7, -1, 0), '12a': corps(.85, .7, 1, 0), '12b': corps(.85, .7, -1, 0) },
+  bunker: { '1a': meuble(BARIL, -1.55), '3a': meuble(BARIL, -1.55), '1b': meuble(TUYAU, -1.85), '3b': meuble(TUYAU, -1.85), 4: meuble(TRAPPE, -1.82), 7: meuble(TRAPPE, 2.0), '10a': meuble(TRAPPE, -1.82), '10b': meuble(GOUT, -2.0), '13a': meuble(TRAPPE, 2.0), '13b': meuble(GOUT, 2.3), 14: meuble(GRILLE, 1.95), 16: meuble(GRILLE, 1.95) },
+};
