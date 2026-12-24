@@ -1,0 +1,24 @@
+name: Signaler un bug
+description: Quelque chose ne marche pas, gêne ou rame dans le Portail 3D
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Ce ticket est **public**. N'y mettez ni pseudo, ni message du jeu, ni capture qui en montre. Le Portail 3D n'est pas fait par l'équipe de MyHordes : ne lui signalez pas ses bugs."
+  - type: textarea
+    id: quoi
+    attributes: { label: "Que se passe-t-il ?", description: "Ce que vous faisiez, ce que vous avez vu, ce que vous attendiez." }
+    validations: { required: true }
+  - type: dropdown
+    id: ou
+    attributes: { label: "Où ?", options: ["Extension dans une vraie partie", "Démo en ligne"] }
+    validations: { required: true }
+  - type: dropdown
+    id: lieu
+    attributes: { label: "Sur quel écran ?", options: ["En ville", "Dehors", "Carte vue du ciel", "Exploration d'un bâtiment", "Un panneau ou un menu", "Autre"] }
+  - type: input
+    id: version
+    attributes: { label: "Version de l'extension", description: "Écrite sur la page des extensions du navigateur.", placeholder: "0.6.0" }
+  - type: input
+    id: machine
+    attributes: { label: "Navigateur et appareil", placeholder: "Chrome, PC sous Windows, carte graphique…" }

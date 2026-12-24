@@ -40,7 +40,8 @@ const pareil = (a, b) => a && b && JSON.stringify([a.tileset, a.zs, a.status]) =
 /* ---------- Suivre ---------- */
 function accepte(q, z) { if (z.cle && cles.get(q.id) !== z.cle) { cles.set(q.id, z.cle); try { sessionStorage.setItem(MEMOIRE, JSON.stringify([...cles].slice(-60))); } catch { /* sans mémoire, la page du jeu reprendra la main */ } } q.zone = z; q.ok(z); }
 function recu(m) {
-  if (!P) P = { reel: true, lieu: m.lieu, nom: m.nom, cadre: m.cadre, R: {} }; P.cadre = m.cadre || P.cadre; if (m.erreur) { non = m.erreur; return doute(); } if (!m.ici) return but && !but.zone && attend(); const sig = m.ici + m.piece;
+  if (!P) P = { reel: true, lieu: m.lieu, nom: m.nom, cadre: m.cadre, R: {}, sig: () => (but?.zone && vu?.sig === but.sig && !L.length ? but.sig : ''), porte: (r) => signale({ quoi: 'explore', porte: r }) };      // sig, porte : pour ruine-portes.js, qui dit où poser le vrai bouton de la porte
+  P.bouton = m.bouton ? { ...m.bouton, sig: m.ici + m.piece } : null; P.cadre = m.cadre || P.cadre; if (m.erreur) { non = m.erreur; return doute(); } if (!m.ici) return but && !but.zone && attend(); const sig = m.ici + m.piece;
   if (but?.sig !== sig) {      // le joueur vient de changer de case, de pièce ou d'étage
     const de = but, q = { sig, id: m.ici, piece: m.piece, t: performance.now(), de: de?.zone ? { id: de.id, zone: de.zone } : null, premier: !de, saute: !!de && !de.zone, rate: 0 }; q.lue = new Promise((f) => { q.ok = f; }); de?.ok(null); calme = false; douteux = 0;
     const g = m.geste?.il < 9000 ? BIT[m.geste.d] : 0, meme = de?.id === m.ici, l = de?.zone?.tileset.door?.l; q.d = !meme && !de?.piece && g && de?.zone && (de.zone.tileset.tile < 0 ? S : de.zone.tileset.tile) & g ? g : 0; q.genre = meme ? (m.piece ? 'piece' : 'dehors') : q.d ? 'pas' : l ? 'etage' : 'fondu'; q.l = l; but = q; L.push(q); suis();
@@ -49,7 +50,8 @@ function recu(m) {
   if (!q.zone) { if (!pretes(m.lieu) || !q.premier && m.depuis < POSE) return; const z = lis(m, q); if (!z) { q.lu = null; return attend(); } if (pareil(q.lu, z)) { if (!q.premier && m.depuis < POSEE) return; const { tile, door } = z.tileset; if (!m.piece && !(q.de?.id === m.ici && !q.de.zone.sansForme)) z.tileset.deco = (q.premier ? decorsPremier : decors)(m.px, m.lieu, tile < 0 ? S : tile, tile < 0, door?.t || 0, z.zs); accepte(q, z); q.t = performance.now(); return reste(); } q.lu = z; return; }
   // Sur place : un zombie tué, une serrure ouverte. Et de temps en temps, vérifier que la scène ressemble toujours à l'image du jeu.
   const z = lis(m, { ...q, de: { id: q.id, zone: q.zone } }); if (!z) return doute(); if (!m.piece && !m.cerne && !q.zone.sansForme) { const f = forme(m.px, m.lieu), c = m.entree ? S : z.tileset.tile; if (f.sur < NET || f.tuile !== c && f.ecart > .04) { non = f.sur < NET ? `image brouillée (${f.sur.toFixed(2)})` : `forme ${f.tuile} au lieu de ${c}`; return doute(); } }
-  douteux = 0; if (!pareil(q.zone, z)) { if (!pareil(q.lu, z)) { q.lu = z; return; } const av = q.zone; accepte(q, z); L.push({ genre: 'surplace', lue: Promise.resolve(z), av, sig }); suis(); } reste();
+  // Fuite : après un zombie abattu, la page dit un court instant la même chose. On ne la croit que si le joueur a demandé à fuir, et si elle dure.
+  douteux = 0; if (!pareil(q.zone, z)) { if (!pareil(q.lu, z)) { q.lu = z; q.luA = performance.now(); return; } const fui = z.status.escaping && !q.zone.status.escaping; if (fui && performance.now() - q.luA < 600) return; const av = q.zone; accepte(q, z); L.push({ genre: 'surplace', lue: Promise.resolve(z), av, sig, fui: fui && m.fuite != null }); suis(); } if (m.fuite != null && m.fuite < 12000 && !q.zone.status.escaping) { calme = false; return; } reste();
 }
 const attend = () => { if (++but.rate > 12 && performance.now() - but.t > PATIENCE) replie(non || 'page incomplète'); }, doute = () => { if (++douteux > 3) replie('la scène ne concorde plus : ' + non); }, reste = () => { if (!calme) { calme = true; signale({ quoi: 'explore', calme: true }); } };
 let montre = null; const passe = (z) => { montre = z; return true; };
@@ -57,7 +59,7 @@ async function suis() {
   if (va || !L.length) return; va = true;
   try {
     while (L.length && P) {
-      const q = L.shift(); if (L.length > 1 || L.length && q.genre !== 'pas') { vu = null; continue; }      // le joueur a pris de l'avance : on le rattrape d'un fondu
+      const q = L.shift(); if (L.length > 1 || L.length && q.genre !== 'pas' && !q.fui) { vu = null; continue; }      // le joueur a pris de l'avance : on le rattrape d'un fondu
       if (!vu && !interieur.actif()) { const z = await q.lue; if (!z || !P) continue; montre = z; P.R = { zone: () => montre }; H.avant(); await interieur.entre(P, { ...H.joueur(), pose: () => signale({ quoi: 'explore', pose: true }), classique: () => replie('demandé') }, () => H.apres()); H.pose(); vu = q; continue; }
       const g = vu ? q.genre : 'fondu', z = await interieur.rejoue({ ...q, genre: g, presse: () => L.length > 0, passe }); vu = z ? q : null; if (!P) return;
     }

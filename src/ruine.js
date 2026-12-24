@@ -5,13 +5,16 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { alea } from './monde.js';
 import { $, el, calme, etat, rendu, composeur, passe, aplanir, sol, mats, charge, lire, parties, pieces } from './base.js';
 import { ajouteGestes, corps, Troupe, ZOMBIES } from './gens.js';
-import { FRAPPE, O, bras, penche, pivote } from './postures.js';
-import { jette, jetsDans, animeGestes, combat, avanceCombat, finCombat, poseMort, DUREE } from './gestes.js';
+import { O, bras, penche, pivote } from './postures.js';
+import { jette, jetsDans, animeGestes, poseMort } from './gestes.js';
+import { coupRuine } from './arme-reelle.js';
+import { engage, avance as avanceCombat, finis, animeEffets } from './armes.js';
 import { hache } from './jeu.js';
 import { E, N, S, O as W } from './ruine-etat.js';
 import { DU_JEU, LIEUX, PIECES, EAUX } from './ruine-decors.js';
 import { ecran } from './ruine-ecran.js';
 import * as TX from './ruine-textures.js';
+import { creeFuite } from './ruine-fuite.js'; import { creePortes } from './ruine-portes.js';
 import v11 from '../assets/modeles/v11.glb';
 
 const PAS = 6.6, M = 1.1, B = 2.2, H = 2.35, X0 = 6000, Z0 = 6000, pi = Math.PI; aplanir(X0, Z0, 130, 130);      // loin de tout, un sol parfaitement plat : gestes.js pose les corps sur sol()
@@ -45,7 +48,7 @@ async function matieres() {
   const r = (k, c, f = 1, rug = 1) => { const m0 = mats[k], m = new THREE.MeshStandardMaterial({ vertexColors: true, map: m0.map, normalMap: m0.normalMap, roughnessMap: m0.roughnessMap, roughness: rug, metalness: k === 'tole' ? .35 : k === 'rouille' ? .15 : 0, side: THREE.DoubleSide, color: new THREE.Color(c).multiplyScalar(f) }); m.normalScale.setScalar(1); return vieillit(m, { crasse: .8 }); };
   const uni = (c, rug, o = {}) => vieillit(new THREE.MeshStandardMaterial({ vertexColors: true, color: c, roughness: rug, side: THREE.DoubleSide, ...o }), { crasse: .7 }), brille = (c, f) => { const m = new THREE.MeshStandardMaterial({ color: '#111', emissive: c, emissiveIntensity: f, roughness: .4, side: THREE.DoubleSide }); m.userData.f = f; return vieillit(m, { crasse: 0 }); };
   const bois2 = (c) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: mats.boisf.map, normalMap: mats.boisf.normalMap, color: c, roughness: .7, side: THREE.DoubleSide }); return vieillit(m, { proj: 1.3 }); };
-  const taches = await charge(TX.taches, true, false); taches.flipY = false; taches.needsUpdate = true; const t = vieillit(new THREE.MeshStandardMaterial({ vertexColors: true, map: taches, transparent: true, depthWrite: false, roughness: .34, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide }), { crasse: .25 });
+  const taches = await charge(TX.taches, true, false, false); const t = vieillit(new THREE.MeshStandardMaterial({ vertexColors: true, map: taches, transparent: true, depthWrite: false, roughness: .34, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide }), { crasse: .25 });
   MT = {
     commun: { bois: r('bois', '#fff', 1.1), boisf: r('boisf', '#fff', 1), tole: r('tole', '#fff', 1.1, .8), rouille: r('rouille', '#fff', .9), peint: r('peint', '#fff', 1), brique: r('brique', '#fff', 1), beton: r('beton', '#fff', .9), toile: r('toile', '#fff', 1), peau: uni('#fff', .8), laque: uni('#fff', .38), laq1: uni('#fff', .38), noir: new THREE.MeshBasicMaterial({ color: '#000', side: THREE.DoubleSide }), verre: uni('#8fa8a4', .12, { transparent: true, opacity: .34, depthWrite: false }), eclats: uni('#b8d0cc', .1),
       tube: brille('#d8ecff', 2.6), veille: brille('#ffc27a', 2.2), rouge: brille('#ff2a14', 2.4), vert: brille('#2cff6a', 1.7), jour: brille('#a9c4bb', .42), taches: t },
@@ -101,7 +104,7 @@ function salit(T, r, x, z, ry, fort) {
 function mur(T, r, x, z, ry, type = 'mur') { const n = `${L.p}_${type}`; if (type === 'mur') { const v = r() * L.murs | 0; if (!T.piece(n + v, x, z, ry)) T.piece(n + '0', x, z, ry); } else T.piece(n, x, z, ry); }
 // Un tronçon : status et tileset du jeu, rien de plus. cx, cz : sa place depuis l'entrée ; cor : bits des couloirs
 function troncon(z, cx, cz) {
-  const { tile, door, deco } = z.tileset, cor = tile < 0 ? S : tile, T = new Lot(cx * PAS, cz * PAS), r = alea(hache('t' + z.status.rid + ',' + (P.reel ? 0 : deco))), a = (d) => !!(cor & d), T2 = Object.assign(T, { cx0: cx, cz0: cz, cor, porte: door, entree: tile < 0, amorces: {}, points: [], corps: [] });
+  const { tile, door, deco } = z.tileset, cor = tile < 0 ? S : tile, T = new Lot(cx * PAS, cz * PAS), r = alea(hache('t' + z.status.rid + ',' + (P.reel ? 0 : deco))), a = (d) => !!(cor & d), T2 = Object.assign(T, { cx0: cx, cz0: cz, cor, porte: door, entree: tile < 0, amorces: {}, points: [], corps: [], meubles: [] });
   const bit = (i) => (deco >>> (i - 1)) & 1, autre = (i) => (deco >>> (i + 15)) & 1, pD = door && PORTES[door.t], jeu = P.reel && DU_JEU[P.lieu], dit = (i) => bit(i) && (jeu[i + 'ab'[autre(i)]] || jeu[i]);      // jeu : en vraie partie, seulement ce que le jeu dessine, là où il le dessine
   const ouvert = (x, y) => Math.abs(x) <= M && Math.abs(y) <= M || a(E) && x > 0 && Math.abs(y) <= M || a(W) && x < 0 && Math.abs(y) <= M || a(S) && y > 0 && Math.abs(x) <= M || a(N) && y < 0 && Math.abs(x) <= M;
   const ombre = (x, y) => { let p = 0; for (let i = 0; i < 8; i++) for (const d of [.12, .3, .5]) p += ouvert(x + Math.cos(i * pi / 4) * d, y + Math.sin(i * pi / 4) * d) ? 1 : 0; return .3 + .7 * p / 24; };
@@ -116,7 +119,7 @@ function troncon(z, cx, cz) {
   let morts = 0; const meuble = new Set();
   for (let [x, y, ry, b, n] of libres) {
     const s = Math.sin(ry), c = Math.cos(ry), exact = jeu && b && dit(b), voulu = jeu ? exact : b && bit(b) && L.deco[b]?.[autre(b)]; if (exact?.[0] === 'corps') { T.tache(5, x + s * .013, 1.0, y + c * .013, 1.5, 0, SANG[0], .95, ry); continue; } if (exact) { if (c > -.5 && c < .5) y = exact[2]; else x = exact[2]; } if (voulu === 'mort') { if (morts++ < 1) T.corps.push(assis(x + s * .32, y + c * .32, ry, r)); T.tache(5, x + s * .013, 1.0, y + c * .013, 1.5, 0, SANG[0], .95, ry); T.tache(0, x + s * .6, .008, y + c * .6, 1.3, r() * 6, SANG[1], .95); continue; }
-    if (exact?.[0] === 'h_lit') { T.piece('h_lit', x + s * .6, y - .85, 0, .85); T.tache(2, x + s * .6, .6, y - .1, .95, r() * 6, SANG[0], .95); meuble.add(b); } else if (voulu) { const [m, e = .02] = [].concat(voulu), g = exact && { b_trappe: [1.5, -.8], c_grille: [1.6, .2] }[m]; T.piece(m, x + s * e, y + c * e, ry, ...(g || [])); if (exact && m === 'b_tuyaux') { T.tache(6, x + s * .6, .009, y + c * .6, 1.7, r() * 6, '#33561c', .95); T.tache(6, x + s * .014, 1.1, y + c * .014, 1.7, r() * 6, '#33561c', .95, ry); } if (e > .1) meuble.add(b); } else if (r() < .62) { const m = tireP(r, L.mural); if (m && !(jeu && /tuyaux|trappe/.test(m))) T.piece(m, x + s * .01, y + c * .01, ry); } salit(T, r, x, y, ry, T.entree ? .4 : 1);
+    if (exact?.[0] === 'h_lit') { T.piece('h_lit', x + s * .6, y - .85, 0, .85); T.tache(2, x + s * .6, .6, y - .1, .95, r() * 6, SANG[0], .95); meuble.add(b); T.meubles.push([x + s * .6, y]); } else if (voulu) { const [m, e = .02] = [].concat(voulu), g = exact && { b_trappe: [1.5, -.8], c_grille: [1.6, .2] }[m]; T.piece(m, x + s * e, y + c * e, ry, ...(g || [])); if (exact && m === 'b_tuyaux') { T.tache(6, x + s * .6, .009, y + c * .6, 1.7, r() * 6, '#33561c', .95); T.tache(6, x + s * .014, 1.1, y + c * .014, 1.7, r() * 6, '#33561c', .95, ry); } if (e > .1) { meuble.add(b); T.meubles.push([x + s * e, y + c * e]); } } else if (r() < .62) { const m = tireP(r, L.mural); if (m && !(jeu && /tuyaux|trappe/.test(m))) T.piece(m, x + s * .01, y + c * .01, ry); } salit(T, r, x, y, ry, T.entree ? .4 : 1);
   }
   if (jeu) for (let i = 1; i < 17; i++) { const q = dit(i); if (q?.[0] === 'corps') gisant(T, r, ...q.slice(1)); } else {
   for (const d of [N, E, S, W]) if (a(d) && bit(SOLS[d])) { const [dx, dz] = SENS[d], x = dx * B + (r() - .5) * .5, y = dz * B + (r() - .5) * .5, q = L.deco[SOLS[d]]?.[autre(SOLS[d])] || 'taches'; auSol(T, r, q, x, y, () => morts++ < 1); }
@@ -154,7 +157,7 @@ function salle(z) {
 }
 
 /* ---------- Les corps : réserve partagée entre zombies debout, tués et cadavres du décor ---------- */
-let zs = [], decM = 0; const marches = (T) => Object.keys(T.c.clips).filter((n) => /^marche\d/.test(n));
+let eblouit = 1; let zs = [], decM = 0; const marches = (T) => Object.keys(T.c.clips).filter((n) => /^marche\d/.test(n));
 function neuf(x, z, cap, r, plus = {}) { const T = plus.T || foule[r() * foule.length | 0], b = r() < .6 ? '~bas' : r() < .5 ? '~un' : '', ms = marches(T).filter((n) => !n.includes('~')); return { T, x, z, cap, s: .95 + r() * .12, ph: r() * 40, pas: r() * 4, marche: ms[r() * ms.length | 0] + b, repos: `repos${r() * 2 | 0}` + b, m: 1, gr: r(), col: new THREE.Color().setHSL(r() * .1 + .04, .12 + r() * .15, .5 + r() * .3), ...plus }; }
 const couche = (x, y, r) => neuf(x, y, r() * 6.28, r, { tombe: 9, decor: true }), assis = (x, y, ry, r) => neuf(x, y, ry + pi + (r() - .5) * .8, r, { tombe: 9, decor: true });
 function peuple(T, z, venu) {                                    // les vivants attendent dans le noir, loin de la main par laquelle on arrive
@@ -180,7 +183,7 @@ function animeCorps(dt, t) {
       if (d < .62) { z.x -= dx / d * (.62 - d); z.z -= dz / d * (.62 - d); } const X = z.x - X0 - T0.cx, Y = z.z - Z0 - T0.cz; if (T0.zs.includes(z) && !(T0.cor & (Math.abs(X) > Math.abs(Y) ? (X > 0 ? E : W) : Y > 0 ? S : N))) { z.x = X0 + T0.cx + borne(X, -.8, .8); z.z = Z0 + T0.cz + borne(Y, -.8, .8); }
       for (const q of L2) if (q !== z && q.vif && q.tombe == null) { const a = z.x - q.x, b = z.z - q.z, e = Math.hypot(a, b) || .01; if (e < .6) { z.x += a / e * dt * .8; z.z += b / e * dt * .8; } }
     }
-    const i = n.get(z.T); if (i >= NPT) continue; n.set(z.T, i + 1); z.T.m.setMatrixAt(i, z.tombe != null ? poseMort(z, MZ) : MZ.compose(V.set(z.x, Y0, z.z), Q.setFromAxisAngle(HAUT, z.cap), new THREE.Vector3().setScalar(z.s))); z.T.anime(i, z.marche, z.pas, z.tombe != null ? 'mort' : z.repos, t * .8 + z.ph, z.m); z.T.teinte(i, z.col, z.gr);
+    const i = n.get(z.T); if (i >= NPT) continue; n.set(z.T, i + 1); z.T.m.setMatrixAt(i, z.tombe != null ? poseMort(z, MZ) : MZ.compose(V.set(z.x, Y0, z.z), Q.setFromAxisAngle(HAUT, z.cap), new THREE.Vector3().setScalar(z.s))); z.anim ? z.T.anime(i, z.anim.a, z.anim.sa ?? t * .8 + z.ph, z.anim.b, z.anim.sb, z.anim.m) : z.T.anime(i, z.marche, z.pas, z.tombe != null ? 'mort' : z.repos, t * .8 + z.ph, z.m); z.T.teinte(i, z.col, z.gr);
   }
   for (const [T, k] of n) { T.m.count = k; T.m.visible = k > 0; T.m.instanceMatrix.needsUpdate = true; } void decM;
 }
@@ -202,7 +205,7 @@ function animeMoi(dt, t) {
     const c = moi.T.c.clips.r_marche.v * moi.taille, pasV = W2.v; moi.elan += (1 - moi.elan) * Math.min(1, dt * 7); let reste = pasV * moi.elan * dt; while (reste > 0 && W2.i < W2.L.length) { const [x, z] = W2.L[W2.i], dx = x - moi.pos.x, dz = z - moi.pos.z, d = Math.hypot(dx, dz); if (d <= reste) { moi.pos.x = x; moi.pos.z = z; reste -= d; W2.i++; } else { moi.pos.x += dx / d * reste; moi.pos.z += dz / d * reste; moi.but = Math.atan2(dx, dz); reste = 0; } } moi.pas += dt * pasV * moi.elan / c; geste('r_marche'); W2.fait += pasV * moi.elan * dt; W2.suivi?.(W2.fait);
     vise = moi.but + borne(tourne(vise - moi.but), -.7, .7); if (W2.i >= W2.L.length) { R.marche = null; const f = W2.fin; f(); }
   } else {
-    moi.elan = Math.max(0, moi.elan - dt * 6); const D = R.duel; if (D) { moi.but = D.face; vise = D.face; if (D.frappe >= 0 && D.frappe < DUREE) geste('frappe', t - D.frappe); else geste('r_saisi'); } else if (R.cherche) { geste('crouch_gestic'); moi.but = R.cherche.cap; vise = moi.but + Math.sin(t * 1.3) * .3; } else { geste(R.cerne ? 'r_saisi' : 'r_repos'); if (R.regard != null && Math.abs(tourne(R.regard - moi.but)) > .45) moi.but = R.regard; }
+    moi.elan = Math.max(0, moi.elan - dt * 6); const D = R.duel; if (D) { moi.but = D.face; vise = D.face; geste(D.clip); moi.deb = t - D.s; } else if (R.cherche) { geste('crouch_gestic'); moi.but = R.cherche.cap; vise = moi.but + Math.sin(t * 1.3) * .3; } else { geste(R.cerne ? 'r_saisi' : 'r_repos'); if (R.regard != null && Math.abs(tourne(R.regard - moi.but)) > .45) moi.but = R.regard; }
   }
   moi.cap += tourne(moi.but - moi.cap) * Math.min(1, dt * 8); moi.mix = Math.max(0, moi.mix - dt * 4.5); const m = lisse(moi.mix); moi.T.anime(0, moi.clip, tempsDe(moi.clip, moi.deb, t), moi.clip2, tempsDe(moi.clip2, moi.deb2, t), m); moi.T.m.position.set(moi.pos.x, Y0, moi.pos.z); moi.T.m.rotation.y = moi.cap; moi.T.m.scale.setScalar(moi.taille);
   moi.lampe += tourne(vise - moi.lampe) * Math.min(1, dt * (R.duel ? 12 : 7)); const bas = R.cherche || R.duel ? 1 : 0; moi.bas += (bas - moi.bas) * Math.min(1, dt * 5); const s = Math.sin(moi.cap), k = Math.cos(moi.cap), e = moi.taille, [hx, hy, hz] = [MAIN[0] * e, (MAIN[1] - .35 * moi.bas) * e, (MAIN[2] + .14) * e];
@@ -221,37 +224,49 @@ function mailleFaisceau() {
   const o = new THREE.Mesh(g, m); o.renderOrder = 5; o.frustumCulled = false; return o;
 }
 
+/* ---------- S'enfuir : la scène est dans ruine-fuite.js ---------- */
+const fuites = creeFuite({ R, calme, get moi() { return moi; }, X: (T) => X0 + T.cx, Z: (T) => Z0 + T.cz, SENS: (x, z) => (x ? (x > 0 ? E : W) : z > 0 ? S : N) });
+// Les deux mains prises, la lampe pend au-dessus de l'épaule et éclaire celui qu'on repousse
+const lampePend = (k, la) => { if (la) { torche.visible = false; faisceau.visible = false; } const s = Math.sin(moi.cap), c = Math.cos(moi.cap); lampe.position.lerp(V.set(moi.pos.x + c * .55 - s * .3, Y0 + 2.75, moi.pos.z - s * .55 - c * .3), k); lampe.target.position.lerp(V.set(moi.pos.x + s * 1.5, Y0 + .7, moi.pos.z + c * 1.5), k); };
+async function fuit(a) {
+  const n = a.f(); if (n.fait !== 'fuite') return; R.occupe = true; R.suite = null; R.E.libere(); R.E.maj(); await fuites.pousse(); if (perdu()) return; R.occupe = false; R.E.message(n.t); R.E.maj(); const s = R.suite; R.suite = null; if (s) pas(s);      // la direction choisie pendant la bousculade
+}
+// Vraie partie : le joueur a cliqué « S'enfuir » et le jeu a dit oui ; s'il est déjà reparti, on va plus vite
+async function bouscule(q) { const z = await q.lue; if (!q.fui || !z || R.t.salle) return true; q.passe(z); R.occupe = true; await fuites.pousse({ presse: q.presse }); if (perdu()) return false; R.occupe = false; return true; }
+
 /* ---------- Avancer ---------- */
 const marche = (L2, v, suivi) => new Promise((fin) => { R.marche = { L: L2, i: 0, v, fait: 0, suivi, fin }; }), attend = (s) => new Promise((f) => R.apres.push([s, f])), VIT = 2.75, VITR = 4.2, AVANCE = .62;      // VITR, AVANCE : vraie partie, au rythme du jeu ; on s'avance de 62 % du pas pendant que son image glisse
 const monde = (T, x, z) => [X0 + T.cx + x, Z0 + T.cz + z], local = (T) => [moi.pos.x - X0 - T.cx, moi.pos.z - Z0 - T.cz];
 const cerne = () => { const s = P.R.zone().status; return s.zombies.active > 0 && !s.escaping; };
 // Un pas : le jeu dit si c'est permis, puis on marche jusqu'au tronçon suivant, construit pendant que l'on part
 async function pas(d) {
-  if (!R.actif || R.ferme || P.reel) return; if (R.t.salle) { if (d === S) return fais(P.actions().find((q) => q.k === 'dehors')); return; } if (R.occupe) { if (R.marche && !R.saute) R.suite = d; return; }
+  if (!R.actif || R.ferme || P.reel) return; if (R.t.salle) { if (d === S) return fais(P.actions().find((q) => q.k === 'dehors')); return; } if (R.occupe) { if ((R.marche || R.fuite) && !R.saute) R.suite = d; return; }
   const T = R.t, [dx, dz] = SENS[d]; if (!(T.cor & d)) return; const fuit = P.R.zone().status.escaping; if (!P.R.bouge(dx, -dz)) { if (cerne()) R.E.secoue(P.phrase()); return; } R.occupe = true; R.E.libere(); R.E.maj();
-  const z = P.R.zone(), T2 = troncon(z, T.cx0 + dx, T.cz0 + dz), v = INV[d]; peuple(T2, z, v); T.amorces[d].g.visible = false; T2.amorces[v].g.visible = false; const [x, y] = local(T), droit = (dx ? Math.abs(y) : Math.abs(x)) < .35 && x * dx + y * dz > -.4, C = []; if (!droit) { if (Math.abs(x) > .5 && Math.abs(y) > .2) C.push([x, 0]); else if (Math.abs(y) > .5 && Math.abs(x) > .2) C.push([0, y]); C.push([0, 0]); }
+  R.court = fuit; const z = P.R.zone(), T2 = troncon(z, T.cx0 + dx, T.cz0 + dz), v = INV[d]; peuple(T2, z, v); T.amorces[d].g.visible = false; T2.amorces[v].g.visible = false; const [x, y] = local(T), droit = (dx ? Math.abs(y) : Math.abs(x)) < .35 && x * dx + y * dz > -.4, C = []; if (!droit) { if (Math.abs(x) > .5 && Math.abs(y) > .2) C.push([x, 0]); else if (Math.abs(y) > .5 && Math.abs(x) > .2) C.push([0, y]); C.push([0, 0]); }
   const vifs = z.status.zombies.active, l = vifs ? PAS - 1.5 : PAS, L2 = [...C.map((p) => monde(T, ...p)), monde(T, dx * l, dz * l)]; let passe2 = false; R.vieux = T2;
   await marche(L2, fuit ? VIT * 1.3 : VIT, () => { if (!passe2 && Math.hypot(moi.pos.x - X0 - T2.cx, moi.pos.z - Z0 - T2.cz) < PAS * .52) { passe2 = true; R.t = T2; R.vieux = T; R.E.maj(); } });
   if (!passe2) { R.t = T2; R.vieux = T; } R.vieux = null; for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); T2.amorces[v].g.visible = true; R.occupe = false; const s = R.suite; R.suite = null; if (vifs) surpris(z); R.E.maj(); if (s && !vifs && R.actif) pas(s);
 }
-function surpris(z) { if (!calme) R.choc = 1; R.E.message(P.phrase(), true); void z; }
+function surpris(z) { if (!calme) R.choc = 1; R.E.message(P.phrase?.(), true); void z; }
 // Entrer dans une pièce, en sortir, prendre l'escalier : on marche jusqu'au seuil, le noir, puis l'autre décor
 const perdu = () => R.ferme || !R.actif;      // plus d'air pendant le geste : la sortie a déjà pris la main
 async function passage(a) {
-  const T = R.t; R.occupe = true; R.saute = true; R.E.libere(); R.E.maj(); if (T.salle) await marche([monde(T, 0, 2.9)], VIT); else if (T.seuil) { const [sx, sz, ry] = T.seuil, [x, y] = local(T), L2 = []; if (Math.hypot(x - sx, y - sz) > .3) { if (Math.abs(sx) > 1.2) { if (Math.abs(y) > 1.2) L2.push([0, 0]); L2.push([sx, 0]); } L2.push([sx, sz]); } L2.push([sx - Math.sin(ry) * .7, sz - Math.cos(ry) * .7]); await marche(L2.map((p) => monde(T, ...p)), VIT); }
+  const T = R.t; R.court = false; R.occupe = true; R.saute = true; R.E.libere(); R.E.maj(); if (T.salle) await marche([monde(T, 0, 2.9)], VIT); else if (T.seuil) { const [sx, sz, ry] = T.seuil, [x, y] = local(T), L2 = []; if (Math.hypot(x - sx, y - sz) > .3) { if (Math.abs(sx) > 1.2) { if (Math.abs(y) > 1.2) L2.push([0, 0]); L2.push([sx, 0]); } L2.push([sx, sz]); } L2.push([sx - Math.sin(ry) * .7, sz - Math.cos(ry) * .7]); await marche(L2.map((p) => monde(T, ...p)), VIT); }
   await R.E.voile(true, .3); if (perdu()) return; if (!await P.R.bouge(...a.bouge)) { if (perdu()) return; await R.E.voile(false, .3); R.occupe = R.saute = false; return R.E.maj(); } const z = P.R.zone(), dedans = a.bouge[3] === 1; for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); R.t = null;
   const T2 = R.t = dedans ? salle(z) : troncon(z, a.bouge[2] ? 0 : R.dehors.cx, a.bouge[2] ? 0 : R.dehors.cz); if (dedans) R.dehors = { cx: T.cx0, cz: T.cz0 }; peuple(T2, z, 0); const [sx, sz, ry] = dedans ? [0, 2.7, pi] : T2.seuil || [0, 0, 0], u = Math.sin(ry), w = Math.cos(ry); placeMoi(T2, sx - u * (dedans ? 0 : .3), sz - w * (dedans ? 0 : .3), dedans ? pi : ry); cale(); await attend(.12); if (perdu()) return; R.E.maj(); R.E.voile(false, .45);
   const s = z.status.zombies.active; if (dedans) await marche([monde(T2, 0, 1.35)], 1.6); else if (!s || P.reel) await marche([monde(T2, sx + u * .1, sz + w * .1), ...(Math.abs(sx) > 1.2 ? [monde(T2, sx, 0)] : []), monde(T2, 0, 0)], 1.9); if (perdu()) return; R.occupe = R.saute = false; R.suite = null; if (s) surpris(z); R.E.maj();
 }
 async function fais(a) {
   if (!a || a.non || R.occupe || R.ferme) return; if (a.bouge) return passage(a); if (a.k === 'sort') return sort();
+  if (a.k === 'fuite') return fuit(a);
   if (a.k === 'fouille') { const T = R.t; R.occupe = true; R.E.maj(); const [px, pz, cap] = T.point; await marche([monde(T, px, pz)], VIT); R.cherche = { cap }; await attend(2.6); R.cherche = null; if (perdu()) return; }
-  const n = a.f(); R.occupe = false; if (n.fait === 'tue' || n.fait === 'rate') await duel(n.fait === 'tue'); if (perdu()) return; if (n.fait === 'fuite') R.E.eclair(); if (n.fait === 'ouvre') { const T = R.t, z = P.R.zone(); await refait(T, z); } if (n.t) R.E.message(n.t, n.fait === 'rate'); R.E.maj();
+  const n = a.f(); R.occupe = false; if (n.fait === 'tue' || n.fait === 'rate') await duel(n.fait === 'tue', undefined, n.coup); if (perdu()) return; if (n.fait === 'fuite') R.E.eclair(); if (n.fait === 'ouvre') { const T = R.t, z = P.R.zone(); await refait(T, z); } if (n.t) R.E.message(n.t, n.fait === 'rate'); R.E.maj();
 }
 async function refait(T, z) { const T2 = troncon(z, T.cx0, T.cz0); T2.zs = T.zs; for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); R.t = T2; }
 const plusPres = () => R.t.zs.filter((q) => q.vif && q.tombe == null).sort((a, b) => Math.hypot(a.x - moi.pos.x, a.z - moi.pos.z) - Math.hypot(b.x - moi.pos.x, b.z - moi.pos.z))[0];
-async function duel(tue, z = plusPres()) {
-  if (!z) return; R.occupe = true; R.E.maj(); R.duel = combat(z, moi, cam.position, tue); R.duel.v = 1.5; await new Promise((f) => { R.finDuel = f; }); R.occupe = false; if (tue) z.vif = false; else z.eveil = 0;
+// Le bouclier du gardien, au bras, gênerait le geste : il est posé le temps du coup
+async function duel(tue, z = plusPres(), coup = {}) {
+  if (!z) return; R.occupe = true; R.E.maj(); const [metier, mode, role] = moi.T.cle.split(','); moi.T.tenue(metier, 'nu', role); R.duel = engage(z, moi, cam.position, { ...(P.reel ? coupRuine() : coup), tue }); R.duel.v = 1.5; await new Promise((f) => { R.finDuel = f; }); moi.T.tenue(metier, mode, role); R.occupe = false; if (tue) z.vif = false; else z.eveil = 0;
 }
 // Dessiner pendant que la carte graphique prépare ses matières l'obligerait à tout finir d'un coup (1 à 2 s d'arrêt) : la boucle attend, sous le voile (R.prepare)
 // Toutes les matières du lieu et tous les corps passent une fois devant la carte graphique, dans le noir : sinon le premier pas accroche
@@ -261,12 +276,12 @@ function toutesMatieres() {
   for (const T of foule) { T.m.count = 1; T.m.visible = true; T.m.frustumCulled = false; } Sc.add(G); return G;
 }
 function placeMoi(T, x, z, cap) { const [X, Z] = monde(T, x, z); moi.pos.set(X, Y0, Z); moi.cap = moi.but = moi.lampe = cap; moi.elan = 0; }
-let vueX = 0, vueZ = 0; const cale = () => { const T = R.t; vueX = X0 + T.cx; vueZ = Z0 + T.cz; };
+const portes = creePortes({ R, calme, get cam() { return cam; }, get moi() { return moi; }, Y0: () => Y0, X: (T) => X0 + T.cx, Z: (T) => Z0 + T.cz, cote: PAS / 2 }); let vueX = 0, vueZ = 0; const cale = () => { const T = R.t; vueX = X0 + T.cx; vueZ = Z0 + T.cz; };
 
 /* ---------- Entrer, sortir ---------- */
 export async function entre(partie, joueur, fini) {
   R.finiF = fini; const E2 = R.E ||= Object.assign(ecran({ pas, fais, menu: joueur.menu }), { etat: () => R }); E2.classique = joueur.classique; await E2.voile(true, calme ? .15 : .55); pret ||= prepare(); try { await pret; } catch (e) { pret = null; E2.voile(false, .5); throw e; } P = partie; L = LIEUX[P.lieu]; R.partie = P; if (!torche) Sc.add(torche = mailleTorche(), faisceau = mailleFaisceau());
-  if (!moi || moi.nom !== joueur.corps) { if (moi) Sc.remove(moi.T.m); const T = new Troupe(joueur.corps); Sc.add(T.m); ajouteGestes(joueur.corps, [...GESTES(joueur.marche), FRAPPE]); moi = { T, nom: joueur.corps, pos: new THREE.Vector3(), clip: 'r_repos', clip2: 'r_repos', deb: null, deb2: null, mix: 0, pas: 0, elan: 0, bas: 0 }; } Object.assign(moi, { taille: joueur.taille }); moi.T.tenue(...joueur.tenue); joueur.teinte(moi.T); moi.T.m.visible = true;
+  if (!moi || moi.nom !== joueur.corps) { if (moi) Sc.remove(moi.T.m); const T = new Troupe(joueur.corps); Sc.add(T.m); ajouteGestes(joueur.corps, GESTES(joueur.marche)); moi = { T, nom: joueur.corps, pos: new THREE.Vector3(), clip: 'r_repos', clip2: 'r_repos', deb: null, deb2: null, mix: 0, pas: 0, elan: 0, bas: 0 }; } Object.assign(moi, { taille: joueur.taille }); moi.T.tenue(...joueur.tenue); joueur.teinte(moi.T); moi.T.m.visible = true;
   Object.assign(R, { actif: true, ferme: false, occupe: true, saute: false, suite: null, marche: null, duel: null, cherche: null, regard: null, vieux: null, apres: [], choc: 0, avant: { scene: passe.scene, cam: passe.camera, eclat: composeur.eclat.strength, expo: rendu.toneMappingExposure } });
   taille(); const z = P.R.zone(); R.dehors = { cx: 0, cz: 0 }; R.t = z.status.shifted ? salle(z) : troncon(z, 0, 0); peuple(R.t, z, 0); placeMoi(R.t, 0, P.reel ? 0 : -.75, 0); cale(); passe.scene = Sc; passe.camera = cam; composeur.eclat.strength = .32; rendu.toneMappingExposure = 1.35; E2.ouvre(P);
   image(.016, R.temps || 0, true); rendu.setRenderTarget(etat.leger ? null : composeur.readBuffer); const essaiM = toutesMatieres(), f = rendu.compileAsync(Sc, cam); rendu.setRenderTarget(null); R.prepare = true; try { await f; } finally { R.prepare = false; } dessine(.016, true); Sc.remove(essaiM); essaiM.children[0].geometry.dispose(); joueur.pose?.(); E2.voile(false, .9); await marche([monde(R.t, 0, .1)], 1.5); R.occupe = false; E2.maj();
@@ -274,9 +289,9 @@ export async function entre(partie, joueur, fini) {
 // Vraie partie : le jeu a déjà bougé, la scène le suit. q : { genre, d, l, lue (le tronçon, dès qu'il est lu), presse(), passe(z) }. Rend faux si le tronçon n'a pas pu être lu.
 export async function rejoue(q) {
   if (!R.actif || R.ferme) return false; const lu = async () => { const z = await q.lue; return !!z && !R.ferme && R.actif && q.passe(z); }; P.R.bouge = lu; const T = R.t;
-  if (q.genre === 'surplace') return surplace(q); if (q.genre === 'piece' || q.genre === 'dehors' || q.genre === 'etage' && T.seuil) { if (!T.salle && !T.seuil) return fondu(lu); await passage({ bouge: q.genre === 'etage' ? [0, 0, q.l, 0] : [0, 0, 0, q.genre === 'piece' ? 1 : -1] }); return !!(await q.lue); }
+  if (q.genre === 'surplace') return await bouscule(q) && surplace(q); if (q.genre === 'piece' || q.genre === 'dehors' || q.genre === 'etage' && T.seuil) { if (!T.salle && !T.seuil) return fondu(lu); await passage({ bouge: q.genre === 'etage' ? [0, 0, q.l, 0] : [0, 0, 0, q.genre === 'piece' ? 1 : -1] }); return !!(await q.lue); }
   if (q.genre !== 'pas' || T.salle || !(T.cor & q.d)) return fondu(lu); const [dx, dz] = SENS[q.d], v = INV[q.d], [x, y] = local(T), C = Math.hypot(x, y) > .4 && (dx ? Math.abs(y) : Math.abs(x)) > .35 ? [monde(T, 0, 0)] : [];
-  R.occupe = true; const part = marche([...C, monde(T, dx * PAS * AVANCE, dz * PAS * AVANCE)], VITR); if (!await lu()) { if (perdu()) return false; await part; R.occupe = false; return false; } const z = P.R.zone(), T2 = troncon(z, T.cx0 + dx, T.cz0 + dz); if (!T2.amorces[v]) { T2.oublie(); await part; return fondu(lu); }
+  R.court = P.R.zone().status.escaping; R.occupe = true; const part = marche([...C, monde(T, dx * PAS * AVANCE, dz * PAS * AVANCE)], VITR); if (!await lu()) { if (perdu()) return false; await part; R.occupe = false; return false; } const z = P.R.zone(), T2 = troncon(z, T.cx0 + dx, T.cz0 + dz); if (!T2.amorces[v]) { T2.oublie(); await part; return fondu(lu); }
   peuple(T2, z, v); T.amorces[q.d].g.visible = false; T2.amorces[v].g.visible = false; R.vieux = T2; await part; if (perdu()) return false; R.t = T2; R.vieux = T; await marche([monde(T2, 0, 0)], VITR * (q.presse() ? 1.7 : 1.2)); if (perdu()) return false;
   R.vieux = null; for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); T2.amorces[v].g.visible = true; R.occupe = false; if (z.status.zombies.active && !calme) R.choc = 1; return true;
 }
@@ -293,7 +308,7 @@ export async function sort(force = false) {
   if (!R.actif || R.ferme) return; R.ferme = true; R.occupe = true; R.E.maj(); let t = ''; if (!force) { await marche([monde(R.t, 0, -.95)], VIT); if (!P.fin(false)) { R.ferme = R.occupe = false; return R.E.maj(); } } else { t = P.fin?.(true); R.marche = null; }
   const rouge = force && !P.reel; await R.E.voile(true, rouge ? 1.1 : .5, rouge ? 'rouge' : ''); fermeTout(); R.finiF(force, t); await R.E.voile(false, .8);
 }
-function fermeTout() { if (!R.actif) return; R.actif = false; if (R.duel) finCombat(R.duel); R.E.cache(); for (const T of [R.t, R.vieux]) if (T) { for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); } R.t = R.vieux = null; R.duel = R.marche = null; passe.scene = R.avant.scene; passe.camera = R.avant.cam; composeur.eclat.strength = R.avant.eclat; rendu.toneMappingExposure = R.avant.expo; jetsDans(R.avant.scene); }
+function fermeTout() { if (!R.actif) return; R.actif = false; if (R.duel) finis(R.duel); R.E.cache(); for (const T of [R.t, R.vieux]) if (T) { for (const A of Object.values(T.amorces)) A.oublie(); T.oublie(); } R.t = R.vieux = null; R.duel = R.marche = null; fuites.oublie(); portes.oublie(); passe.scene = R.avant.scene; passe.camera = R.avant.cam; composeur.eclat.strength = R.avant.eclat; rendu.toneMappingExposure = R.avant.expo; jetsDans(R.avant.scene); }
 
 /* ---------- Boucle ---------- */
 const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), rayon = new THREE.Raycaster(), souris = new THREE.Vector2(); let air = 1;
@@ -302,15 +317,18 @@ export function image(dt, t, seul) {
   R.temps = t; tempsU.value = t; taille(); for (let i = R.apres.length - 1; i >= 0; i--) if ((R.apres[i][0] -= dt) <= 0) R.apres.splice(i, 1)[0][1](); const s = P.R.zone().status; R.cerne = s.zombies.active > 0;
   if (R.souris && !R.tactile) { const p = auPlan(R.souris, 1); if (p && Math.hypot(p.x - moi.pos.x, p.z - moi.pos.z) > .35) R.regard = Math.atan2(p.x - moi.pos.x, p.z - moi.pos.z); }
   else if (R.cerne && !R.marche && (R.tactile || !R.souris)) { const z = plusPres(); if (z) R.regard = Math.atan2(z.x - moi.pos.x, z.z - moi.pos.z); }
-  if (R.duel) { const D = R.duel, fini = !avanceCombat(D, dt); if (fini) { R.duel = null; finCombat(D); } if (D.z.tombe != null) couloir(R.t, D.z, fini ? 1 : Math.min(1, dt * 9)); if (fini) { if (D.tue) { D.z.sang = 0; tacheMort(D.z); } R.finDuel?.(); } } if (R.duel?.touche && !R.duel.vu) { R.duel.vu = true; if (!calme) R.choc = .7; }
-  animeMoi(dt, t); animeCorps(dt, t); animeGestes(dt); animeSang(dt);
+  if (R.duel) { const D = R.duel, fini = !avanceCombat(D, dt); if (fini) { R.duel = null; finis(D); } if (D.z.tombe != null) couloir(R.t, D.z, fini ? 1 : Math.min(1, dt * 9)); if (fini) { if (D.tue) { D.z.sang = 0; tacheMort(D.z); } R.finDuel?.(); } } if (R.duel?.touche && !R.duel.vu) { R.duel.vu = true; if (!calme) R.choc = .7; }
+  fuites.avance(dt, t); faisceau.visible = true;
+  animeMoi(dt, t); animeCorps(dt, t); animeGestes(dt); animeEffets(dt); animeSang(dt);
+  fuites.corps(dt, t, tempsDe, lampePend);
   // La caméra : presque à la verticale, elle glisse d'un tronçon à l'autre avec le joueur
   const T = R.t, k = R.occupe && R.marche && !R.saute ? .82 : T.salle ? .22 : .3, cx = X0 + T.cx, cz = Z0 + T.cz, bx = cx + (moi.pos.x - cx) * k, bz = cz + (moi.pos.z - cz) * k, a = Math.min(1, dt * (P.reel ? 6 : 3.4)); vueX += (bx - vueX) * a; vueZ += (bz - vueZ) * a; R.choc = Math.max(0, R.choc - dt * 1.6); const q = R.choc * R.choc * .16, h = cam.userData.h * (T.salle ? 1.17 : 1), ox = calme ? 0 : Math.sin(t * .37) * .05, oz = calme ? 0 : Math.sin(t * .53) * .04;
   cam.position.set(vueX + ox + Math.sin(t * 61) * q, Y0 + h, vueZ + .62 + oz + Math.cos(t * 53) * q); cam.up.set(0, 0, -1); cam.lookAt(vueX + ox * .4, Y0, vueZ + .02); vu.value.set(vueX - X0, vueZ - Z0, T.salle ? 5.6 : 3.7, T.salle ? 8 : 6.1);
   // L'air qui manque : la lampe faiblit, l'image se resserre et respire
-  const o = lisse(s.timeout / 60); air += ((s.timeout < 60 ? .28 + .72 * o : 1) - air) * Math.min(1, dt * 2); const coup = calme ? 1 : 1 - .06 * Math.abs(Math.sin(t * 9.1) * Math.sin(t * 2.7)) - (Math.sin(t * .83) * Math.sin(t * 1.9 + 1) > .93 ? .4 * (Math.sin(t * 47) > 0) : 0) - (air < .9 && Math.sin(t * 23) * Math.sin(t * 3.1) > .55 ? .45 : 0); R.force = air * coup; lampe.intensity = R.lampe * R.force; halo.intensity = R.halo * (.55 + .45 * air); fond.intensity = R.fond * (L.clair || 1) * (T.salle ? 1.5 : 1);
+  const o = lisse(s.timeout / 60); air += ((s.timeout < 60 ? .28 + .72 * o : 1) - air) * Math.min(1, dt * 2); const coup = calme ? 1 : 1 - .06 * Math.abs(Math.sin(t * 9.1) * Math.sin(t * 2.7)) - (Math.sin(t * .83) * Math.sin(t * 1.9 + 1) > .93 ? .4 * (Math.sin(t * 47) > 0) : 0) - (air < .9 && Math.sin(t * 23) * Math.sin(t * 3.1) > .55 ? .45 : 0); R.force = air * coup; if (!seul) { let pres = R.fuite ? 1.15 : 9; if (!R.duel) for (const q of R.t.zs) if (q.vif && q.tombe == null) pres = Math.min(pres, Math.hypot(q.x - lampe.position.x, q.z - lampe.position.z)); const but = borne((pres / 3.8) ** 1.8, .08, 1); eblouit += (but - eblouit) * Math.min(1, dt * 9); }      // un corps tout contre la lampe ne doit pas devenir blanc : l'œil s'y fait
+  lampe.intensity = R.lampe * R.force * eblouit; halo.intensity = R.halo * (.55 + .45 * air) * (.35 + .65 * eblouit); fond.intensity = R.fond * (L.clair || 1) * (T.salle ? 1.5 : 1);
   const lu = T.lum; lueurs.forEach((l, i) => { const e = lu[i], c = e ? e.i * (e.g ? neon(t + i * 3) : 1) * .8 : 0; if (e) { if (l.userData.e !== e) { l.intensity *= .0; l.userData.e = e; } l.position.set(X0 + e.x, Y0 + e.y, Z0 + e.z); l.color.set(e.c); } l.intensity += (c - l.intensity) * Math.min(1, dt * (e?.g ? 40 : 4)); }); MT.commun.tube.emissiveIntensity = MT.commun.tube.userData.f * neon(t); MT.commun.rouge.emissiveIntensity = MT.commun.rouge.userData.f * (.75 + .25 * Math.sin(t * 2.4));
-  if (seul) return; R.E.suit(s, dt, t); R.E.menace(R.cerne); if (s.timeout <= 0 && !R.ferme) sort(true);
+  if (seul) return; portes.suit(P, vueX, vueZ, h, cx + (moi.pos.x - cx) * (T.salle ? .22 : .3), cz + (moi.pos.z - cz) * (T.salle ? .22 : .3)); R.E.suit(s, dt, t); R.E.menace(R.cerne); if (s.timeout <= 0 && !R.ferme) sort(true);
 }
 export function dessine(dt, pair) { if (R.prepare) return; if (!etat.leger || pair) rendu.shadowMap.needsUpdate = true; if (etat.leger) rendu.render(Sc, cam); else composeur.render(dt); }
 const neon = (t) => { if (calme) return 1; const a = Math.sin(t * 1.7) * Math.sin(t * .61 + 2), b = Math.sin(t * 37) * Math.sin(t * 13.3); return a > .35 ? (b > -.1 ? 1 : .12) : a < -.6 ? .08 : .92 + .08 * b; };
@@ -334,7 +352,7 @@ addEventListener('pointermove', (e) => { if (R.actif) { R.tactile = e.pointerTyp
 export const menace = () => (R.actif && !R.ferme ? P.R.zone().status.zombies.active : null), actif = () => R.actif, arrete = fermeTout;
 
 /* ---------- Pour les essais : poser n'importe quel tronçon, porte, pièce, nombre de zombies ---------- */
-export const essai = { R, MT: () => MT, V11, cam: () => cam, Sc: () => Sc, pas, fais, sort, moi: () => moi, lampe: () => lampe,
+export const essai = { R, pousse: (o) => fuites.pousse(o), MT: () => MT, V11, cam: () => cam, Sc: () => Sc, pas, fais, sort, moi: () => moi, lampe: () => lampe,
   async montre({ tile = 10, door = null, deco = 0, z = 0, morts = 0, cap = null, piece = false, x = 0, y = 0 } = {}) { const zone = { status: { rid: 'e' + tile + deco, zombies: { active: z, killed: morts } }, tileset: { tile, door, deco }, sol: [] }; for (const A of Object.values(R.t.amorces)) A.oublie(); R.t.oublie(); R.t = piece ? salle(zone) : troncon(zone, 0, 0); peuple(R.t, zone, 0); placeMoi(R.t, x, y, cap ?? 0); if (cap != null) { R.regard = cap; R.souris = null; } cale(); },
   tris: () => { let n = 0, m = 0; Sc.traverse((o) => { if (o.isMesh && o.visible) { m++; n += (o.geometry.index?.count || o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return [Math.round(n), m]; } };
 

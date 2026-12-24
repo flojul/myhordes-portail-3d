@@ -1,6 +1,6 @@
 // Ciel, vent et poussière : tout est calculé ici, rien n'est téléchargé. Un seul vent, vers +x comme les fumées, avec ses rafales et ses accalmies.
 import * as THREE from 'three';
-import { alea, lisse } from './monde.js';
+import { alea, lisse } from './monde.js'; import { flotte } from './tissus.js';
 import { R, calme, etat, scene, cam, composeur, finale, rendu, voute, astres, jour, soleil, sol, norme, mats } from './base.js';
 const borne = (v, a, b) => Math.min(b, Math.max(a, v)), pi = Math.PI, T0 = { value: 0 }, V = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S = new THREE.Vector3();
 
@@ -63,7 +63,7 @@ const riche = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false
           if(vu>.01&&abs(x-.5)<.13){ float o=sin(y*900.-tm*2.1+sin(x*60.+tm*.7)*1.6)*.5+(textureLod(grain,vec2(x*3.,y*9.-tm*.03),0.).g-.5)*1.6; vec2 q=vec2(x*4.-1.5+o*.0016,h+o*.012);
             float bordx=smoothstep(0.,.03,q.x)*smoothstep(1.,.97,q.x), s=h>0.?textureLod(reve,vec2(q.x,max(q.y,.02)),0.).a*(1.-.45*h):textureLod(reve,vec2(q.x+o*.003,max(-q.y*3.2,.02)),0.).a*.55*smoothstep(-.26,-.08,h);
             float eau=smoothstep(-.26,-.12,h)*smoothstep(.05,-.03,h)*smoothstep(.0,.16,q.x)*smoothstep(1.,.84,q.x)*(.6+.4*o); s*=bordx*smoothstep(1.2,.8,h);
-            c+=mir*vu*(c*eau*vec3(.02,.05,.08)*bordx+(mix(bas,haut,.75)*.8-c)*s*.5); } }
+            c+=mir*vu*(c*eau*vec3(.05,.12,.18)*bordx+(mix(bas,haut,.75)*.62-c)*s*.8); } }
       }
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
@@ -175,17 +175,8 @@ function roulent(dt, t, cx, cz) {
   bu.instanceMatrix.needsUpdate = pa.instanceMatrix.needsUpdate = true;
 }
 
-/* ---------- Drapeaux : seuls les vrais tissus attachés à un mât bougent (fanions des piquets et des bornes, drapeau des maisons de niveau 8) ---------- */
-const flotte = { value: new THREE.Vector2() };      // x : phase, y : force
-export function drapeaux(pieces) {
-  for (const [n, y0, x0, l] of [['piquet', 0, .01, .19], ['borne', 0, .05, .76], ['m8', 8.5, 2.55, .95], ['m8a', 8.5, 2.55, .95], ['m8b', 8.5, 2.55, .95]]) for (const q of pieces[n] || []) { if (q.n !== 'toile') continue; const p = q.g.attributes.position, s = new Float32Array(p.count); for (let i = 0; i < p.count; i++) if (p.getY(i) > y0) s[i] = borne((p.getX(i) - x0) / l, 0, 1) * l; q.g.setAttribute('souple', new THREE.BufferAttribute(s, 1)); }
-  const m = mats.toile, av = m.onBeforeCompile; m.customProgramCacheKey = () => 'toile-vent'; m.onBeforeCompile = (s, r) => { av(s, r); s.uniforms.flotte = flotte; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float souple; uniform vec2 flotte;').replace('#include <begin_vertex>', `#include <begin_vertex>
-    if(souple>0.){ float d=position.x*2.; 
-      #ifdef USE_INSTANCING
-        d+=instanceMatrix[3].x*.7+instanceMatrix[3].z*.9;
-      #endif
-      float f=flotte.y; transformed.z+=souple*(sin(souple*7.-flotte.x+d)*(.05+.2*f)+sin(souple*13.-flotte.x*1.7+d)*.07*f); transformed.y-=souple*(1.-f)*.5+souple*.06*f*sin(flotte.x*.8+d); transformed.x-=souple*(1.-f)*.18; }`); };
-}
+/* ---------- Drapeaux, linge et guirlandes : voir tissus.js ---------- */
+export { tissus as drapeaux } from './tissus.js';
 
 /* ---------- Air qui tremble : à midi, au loin seulement, là où la profondeur de l'image le dit ---------- */
 const prof = new THREE.DepthTexture(4, 4), chaud = { value: 0 }, hor = { value: .5 };

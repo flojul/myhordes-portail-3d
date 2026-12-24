@@ -112,7 +112,8 @@ function cree(nom, k) {
   for (const esp of new Set(D.betes.map((b) => b[0]))) {
     const L = T.betes.filter((b) => b.espece === esp), s = pieces['bete_' + esp][0].g, g = new THREE.BufferGeometry(), E = ESPECES[esp]; g.setIndex(s.index); for (const k of ['position', 'normal', 'color', 'uv', '_osa', '_osb']) g.setAttribute(k, s.attributes[k]);
     const A = ['i1', 'i2', 'i3'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); if (!matieres.has(esp)) matieres.set(esp, matiere(E)); const [m, d] = matieres.get(esp), M = new THREE.InstancedMesh(g, m, L.length);
-    M.customDepthMaterial = d; M.castShadow = M.receiveShadow = true; M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); L.forEach((b, i) => M.setColorAt(i, CZ.set(b.teinte))); M.boundingSphere = new THREE.Sphere(V(0, .8, 0), 5); M.onBeforeRender = () => { T.vu = tour; }; T.g.add(M); T.series.push({ M, A, L });
+    M.customDepthMaterial = d; M.castShadow = M.receiveShadow = true; M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); L.forEach((b, i) => M.setColorAt(i, CZ.set(b.teinte))); const loin = pieces['bete_' + esp + '_l']?.[0].g.index, gl = loin ? new THREE.BufferGeometry() : g; if (loin) { gl.setIndex(loin); for (const [k, a] of Object.entries(g.attributes)) gl.setAttribute(k, a); }      // mêmes sommets, cinq fois moins de triangles
+    M.boundingSphere = new THREE.Sphere(V(0, .8, 0), 5); M.onBeforeRender = () => { T.vu = tour; }; T.g.add(M); T.series.push({ M, A, L, g, gl });
   }
   { // la terre épouse le terrain, son bord se fond dans le sable
     const { g: s } = pieces[nom + '_terre'][0], g = new THREE.BufferGeometry(), p = s.attributes.position.clone(), c = s.attributes.color, a = s.attributes._osa, n = p.count, C = new Float32Array(n * 4), U = new Float32Array(n * 2), u = s.attributes.uv; for (let i = 0; i < n; i++) { p.setY(i, p.getY(i) + T.relief(p.getX(i), p.getZ(i))); C.set([c.getX(i), c.getY(i), c.getZ(i), a.getX(i)], i * 4); U.set([u.getX(i) * 8, u.getY(i) * 8], i * 2); }
@@ -126,6 +127,6 @@ const pose = (T, dt) => { for (const { M, A, L } of T.series) { L.forEach((b, i)
 export function troupeau(k) { const nom = k.m[0]; if (!TROUPES[nom]) return null; let T = troupes.get(nom); if (!T) { T = cree(nom, k); troupes.set(nom, T); pose(T, 0); } T.g.scale.setScalar(k.em ?? 1); return T.g; }
 // Une image : seulement les bâtiments debout, vus à l'image précédente et pas trop loin
 export function animeBetes(dt) {
-  tour++; if (calme) return; for (const T of troupes.values()) { if (!T.g.parent?.parent) continue; const d = T.g.getWorldPosition(PZ).distanceTo(cam.position); T.du = (T.du || 0) + dt; if (tour - T.vu > 3 || d > 75) { T.du = 0; continue; } if (tour % (etat.leger || d > 35 ? 3 : 1)) continue; pose(T, Math.min(.12, T.du)); T.du = 0; }
+  tour++; for (const T of troupes.values()) { if (!T.g.parent?.parent) continue; const d = T.g.getWorldPosition(PZ).distanceTo(cam.position); if (T.leger ? d < 15 : d > 17) { T.leger = !T.leger; for (const s of T.series) s.M.geometry = T.leger ? s.gl : s.g; } if (calme) continue; T.du = (T.du || 0) + dt; if (tour - T.vu > 3 || d > 75) { T.du = 0; continue; } if (tour % (etat.leger || d > 35 ? 3 : 1)) continue; pose(T, Math.min(.12, T.du)); T.du = 0; }
 }
 export const essaiBetes = { troupes, pose, TROUPES, matieres };

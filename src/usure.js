@@ -3,8 +3,11 @@ import { alea } from './monde.js';
 import { R, distRuelle, PLACE, sol, pieces, serie, fusionne, oublie, norme } from './base.js';
 let lieux = null, series = [], cle = '';
 const PAN = [2.02, .24], DEDANS = -.3;                 // un pan fait 6 m : deux emplacements, face extérieure et face intérieure
-// « f(x, z) > d ? » pour une distance f : d'un point à l'autre elle ne change jamais plus vite que le pas. Connue au centre d'une case de 50 cm, elle tranche presque toujours ; sinon on calcule pour de bon
-function plusLoin(f) { const N = 220, G = new Float64Array(N * N).fill(NaN), DEMI = .3536; return (x, z, d) => { const i = Math.floor(x * 2) + N / 2, j = Math.floor(z * 2) + N / 2; if (i < 0 || j < 0 || i >= N || j >= N) return f(x, z) > d; const k = j * N + i; let g = G[k]; if (g !== g) g = G[k] = f((i - N / 2 + .5) / 2, (j - N / 2 + .5) / 2); return g - DEMI > d || g + DEMI > d && f(x, z) > d; }; }
+// « f(x, z) > d ? » pour une distance f : d'un point à l'autre elle ne change jamais plus vite que le pas. Connue au centre d'une case, elle tranche presque toujours ; sinon on calcule pour de bon
+function plusLoin(f) {
+  const grille = (N, p, apres) => { const G = new Float64Array(N * N).fill(NaN), DEMI = p * .7072, m = N / 2; return (x, z, d) => { const i = Math.floor(x / p) + m, j = Math.floor(z / p) + m; if (i < 0 || j < 0 || i >= N || j >= N) return f(x, z) > d; const k = j * N + i; let g = G[k]; if (g !== g) g = G[k] = f((i - m + .5) * p, (j - m + .5) * p); return g - DEMI > d || g + DEMI > d && apres(x, z, d); }; };
+  return grille(220, .5, grille(880, .125, (x, z, d) => f(x, z) > d));      // là où la première hésite, une seconde quatre fois plus fine
+}
 // Chaque chose a son jour d'arrivée et sa place, tirés une fois pour toutes : rien ne bouge d'un jour à l'autre, tout s'ajoute
 function cherche(murs, citoyens, libre) {
   const r = alea(9131), L = []; const met = (n, j, p, de) => L.push({ n, j, p, de });

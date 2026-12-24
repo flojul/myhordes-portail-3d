@@ -2,6 +2,7 @@
 // Dans le vrai portail, l'état viendrait des pages du jeu et chaque action partirait vers la page officielle.
 import D from './jeu.json';
 import { alea } from './monde.js';
+import { ARMES } from './armes-regles.js';
 import { NIVEAUX, DEF, PA_NIV, VILLE, FEM, HOM } from './donnees.js';
 export { NIVEAUX, DEF, PA_NIV, VILLE };
 export const O = D.objets, hache = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -26,6 +27,7 @@ export function peuple(slots) {          // slots : [anneau, x, z, ry, r, a]
   C('Yasmine').role = 'shaman'; C('Dario').role = 'guide'; C('Edgar').role = 'cata'; C('Marcel').banni = true; C('Marcel').plaintes = 8; C('Lucien').plaintes = 2;
   for (const [n, s, t, j, corps] of [['Raoul', 'b', 'Lacéré et dévoré pendant l’attaque', 6, false], ['Tamara', 'a', 'Déshydratation', 5, false], ['Nestor', 'b', 'Lacéré et dévoré pendant l’attaque', 8, true], ['Milo', 'a', 'Disparu dans l’Outre-Monde pendant la nuit', 7, false]]) Object.assign(C(n), { vivant: false, enligne: false, veille: false, ruine: s, cause: t, jourMort: j, corps });
   for (const [n, x, y] of [['Naïma', 2, 1], ['Freya', 2, 1], ['Gaspard', -3, 2], ['Kofi', 0, 4], ['Capucine', -1, -2]]) { const c = C(n); c.dehors = [x, y]; c.enligne = true; c.veille = false; }
+  Object.assign(C('Naïma'), { creuse: true }); Object.assign(C('Freya'), { creuse: false, attend: true }); Object.assign(C('Gaspard'), { creuse: false, terreur: true }); Object.assign(C('Kofi'), { creuse: false, blesse: 4 }); Object.assign(C('Capucine'), { creuse: true });      // ce que chacun fait dehors
   C('Solveig').niveau = 5; C('Naïma').metier = 'collec'; citoyens[0].niveau = 8; citoyens[12].niveau = 7;
   const obj = ['wood2', 'metal', 'water', 'can', 'pile', 'bandage', 'chair_basic', 'vegetable', 'knife', 'cigs', 'lamp', 'table', 'rp_letter', 'drug', 'meca_parts']; for (const c of citoyens) { const n = Math.floor(r() * 5); for (let i = 0; i < n; i++) ajoute(c.coffre, obj[Math.floor(r() * obj.length)]); c.deco = c.coffre.reduce((s, [k, q]) => s + (O[id(k)]?.d || 0) * q, 0); }
 }
@@ -126,6 +128,7 @@ export function fouille(c = ici()) { c.fouilleA = J.heure; if (des() > (c.epuise
 export const objetsBat = (b) => b.o.map((k) => k.replace('_#00', ''));
 
 /* ---------- Actions d'un objet du sac ou du coffre ---------- */
+export const dernier = { coup: null }, coupJoue = () => { const q = dernier.coup; dernier.coup = null; return q; };      // ce que la scène doit montrer : { arme, tue, n, casse }
 export function actionsObjet(k) {
   const d = O[id(k)] || {}, L = [], a = (n, f, c) => L.push({ n, f, c }), dehors = J.lieu !== 'ville', c = dehors ? ici() : null;
   const pa = (t) => { J.pa = Math.max(J.pa, J.paMax); return t; };
@@ -140,7 +143,7 @@ export function actionsObjet(k) {
   if (k === 'bplan_c' && !dehors) a('Lire le plan', (S) => { const L2 = CH.filter((x) => !ouvert(x) && x.plan === 1); if (!L2.length) return 'Ce plan ne vous apprend rien.'; retire(S, k); const q = un(L2); q.connu = true; note('chantier', `Vous avez découvert un plan : ${q.n}.`); return `Vous découvrez le plan : ${q.n}.`; });
   if (/^rp_/.test(k)) a('Lire', () => '« … et c’est là que nous avons compris que le bruit venait de l’intérieur. » La page suivante manque.');
   if (/^(chest|rsc_pack|book_gen|postal)/.test(k)) a('Ouvrir', (S) => { retire(S, k); const g = /food/.test(k) ? ['can', 'vegetable', 'meat'] : /rsc/.test(k) ? ['wood2', 'metal'] : ['pile', 'meca_parts', 'rustine', 'pharma', 'tube'], q = un(g); ajoute(S, q); return `Vous y trouvez : ${nomO(q)}.`; });
-  if (dehors && c && (d.c === 'Weapon' || k === 'torch') && !/empty|part/.test(k)) a('Attaquer un zombie', (S) => { if (!c.z) return 'Il n’y a aucun zombie ici.'; const eau = k === 'watergun_3', ok = eau || des() < .6; if (ok) { c.z--; c.morts++; } if (eau ? des() < .34 : des() < .35) { retire(S, k); if (eau) ajoute(S, 'watergun_empty'); return (ok ? 'Un zombie de moins. ' : 'Raté. ') + (eau ? 'Le pistolet est vide.' : `${d.n} s’est cassé.`); } return ok ? 'Un zombie de moins.' : 'Raté. Il n’a même pas remarqué.'; });
+  const arme = ARMES[d.i] && d.i !== 'poing' ? d.i : null; if (dehors && c && arme) a('Attaquer un zombie', (S) => { if (!c.z) return 'Il n’y a aucun zombie ici.'; const [mini, maxi, p, q, suite] = ARMES[arme], ok = des() < p, n = ok ? Math.min(c.z, mini + Math.floor(des() * (maxi - mini + 1))) : 0, eau = /^watergun/.test(arme), manque = suite && suite !== 'casse' && !O[id(suite)], use = des() < (eau && manque ? .34 : q); c.z -= n; c.morts += n; const fin = !use ? '' : suite === 'casse' ? `${d.n} s’est cassé.` : eau ? (manque ? 'Le pistolet est vide.' : 'Il reste de l’eau.') : suite ? `${d.n} : c’est fini pour aujourd’hui.` : ''; if (use) { retire(S, k); if (suite && suite !== 'casse') { if (!manque) ajoute(S, suite); else if (eau) ajoute(S, 'watergun_empty'); } } dernier.coup = { arme, tue: ok, n, casse: use && suite === 'casse' }; return [ok ? (n > 1 ? `${n} zombies de moins.` : 'Un zombie de moins.') : 'Raté. Il n’a même pas remarqué.', fin].filter(Boolean).join(' '); });
   if (['home_def', 'fence', 'lock'].includes(k) && !dehors) a('Installer dans la maison', (S) => { retire(S, k); if (k === 'fence') J.am.cloture = 1; else if (k === 'lock') J.am.verrou = 1; else J.am.renforts++; note('maison', `Vous avez installé : ${d.n}.`); return `${d.n} : installé dans votre maison.`; });
   if (k === 'soul_blue' && !dehors) a('Purifier l’âme', (S) => { retire(S, k); T.ame++; return 'L’âme s’élève. La ville gagne un peu de défense.'; });
   return L;

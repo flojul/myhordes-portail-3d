@@ -1,9 +1,9 @@
 // Essai 3, personnages : corps et clips Rocketbox (MIT, Microsoft), marche de zombie 100STYLE (CC BY 4.0, Ian Mason). Code jetable.
 import * as THREE from 'three';
 import { scene, pieces, charge } from './base.js';
-import IC from '../assets/personnages/clips.json'; import IP from '../assets/personnages/corps.json'; import * as C from './corps.js'; import { MORT } from './postures.js';
+import IC from '../assets/personnages/clips.json'; import IP from '../assets/personnages/corps.json'; import * as C from './corps.js'; import { MORT } from './postures.js'; import { coiffes } from './coiffes.js';
 
-export const HOMMES = IP.groupes.hommes, FEMMES = IP.groupes.femmes, ZOMBIES = IP.groupes.zombies; export const corps = {}; const BRAS = [IC.os.indexOf('L Clavicle'), IC.os.indexOf('R Clavicle'), IC.os.indexOf('L Thigh')], NO = IC.os.length, PA = IC.pa, TYPES = { float32: Float32Array, uint16: Uint16Array, int8: Int8Array, uint8: Uint8Array };
+export const HOMMES = IP.groupes.hommes, FEMMES = IP.groupes.femmes, ZOMBIES = IP.groupes.zombies; export const corps = {}; const BRAS = [IC.os.indexOf('L Clavicle'), IC.os.indexOf('R Clavicle'), IC.os.indexOf('L Thigh')], NO = IC.os.length, PA = IC.pa, TYPES = { float32: Float32Array, int16: Int16Array, uint16: Uint16Array, int8: Int8Array, uint8: Uint8Array };
 const demi = THREE.DataUtils.toHalfFloat, de = (b, T, o, n) => new T(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + n * T.BYTES_PER_ELEMENT));
 const fois = (a, b, o) => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]; return o; };
 const poseT = new Float64Array(NO * 3), poseR = Array.from({ length: NO }, () => new Float64Array(9)), RL = new Float64Array(9);
@@ -32,41 +32,51 @@ function squelette(I, sexe, zombie, E = null, L0 = 0) {
 const textureOs = (T) => { const os = new THREE.DataTexture(T, NO * 3, T.length / NO / 12, THREE.RGBAFormat, THREE.HalfFloatType); os.needsUpdate = true; return os; };
 // Ajoute des gestes fabriqués à un corps déjà chargé (une seule fois par nom)
 export function ajouteGestes(nom, E) {
-  const c = corps[nom]; E = E.filter((e) => !c.clips[e.nom]); if (!E.length) return; const { clips, T } = squelette(c, c.sexe, c.z, E, c.T.length / NO / 12), N = new Uint16Array(c.T.length + T.length); N.set(c.T); N.set(T, c.T.length); c.T = N; Object.assign(c.clips, clips); c.os.value.dispose(); c.os.value = textureOs(N);
+  const c = corps[nom]; E = E.filter((e) => !c.clips[e.nom]); if (!E.length) return; if (!c.pret) { c.gestes.push(...E); for (const e of E) { const K = c.clips[e.de]; c.clips[e.nom] = { l: 0, n: e.n || K.n, ips: e.ips || K.ips, v: K.v * (e.v || 1) }; } return; } const { clips, T } = squelette(c, c.sexe, c.z, E, c.T.length / NO / 12), N = new Uint16Array(c.T.length + T.length); N.set(c.T); N.set(T, c.T.length); c.T = N; Object.assign(c.clips, clips); c.os.value.dispose(); c.os.value = textureOs(N);
 }
-export async function chargeCorps() {
-  await Promise.all(Object.keys(IP.corps).map(async (n) => {
-    const I = IP.corps[n], t = {}; for (const [k, [o, l, ty]] of Object.entries(I.tab)) t[k] = de(C[n], TYPES[ty], o, l); const z = ZOMBIES.includes(n), sexe = /Female/.test(n) ? 'f' : 'm', sq = squelette(I, sexe, z), os = { value: textureOs(sq.T) };
-    const [carte, relief] = await Promise.all([charge(C[n + '_t'], true, false), charge(C[n + '_n'], false, false)]); for (const x of [carte, relief]) x.flipY = true; corps[n] = { ...I, t, ...sq, os, sexe, z, mat: matiere(os, carte, relief, z, I.ancres.tete.p[1] - .112), prof: profondeur(os, carte), cache: new Map() }; if (z) ajouteGestes(n, [MORT]);
-  }));
+// Un corps est connu dès le départ (tailles, ancres, durée des clips) et ne se montre qu'une fois arrivé : maille, images et os d'un coup, jamais un autre corps en attendant
+const RIEN = new THREE.MeshBasicMaterial({ visible: false }), arrivees = new Map(), enImage = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return 'data:image/webp;base64,' + btoa(s); };
+for (const n in IP.corps) { const I = IP.corps[n], z = ZOMBIES.includes(n), sexe = /Female/.test(n) ? 'f' : 'm', ech = I.rest[0][7] / IC.H[z ? 'm' : sexe]; corps[n] = { ...I, sexe, z, pret: false, gestes: [], attend: new Set(), os: { value: null }, cache: new Map(), clips: z ? {} : Object.fromEntries(Object.entries(IC.clips).filter(([k]) => k[0] === sexe).map(([k, K]) => [k.slice(2), { l: 0, n: K.n, ips: K.ips, v: K.v * ech }])) }; }
+export const CATALOGUE = { m: HOMMES.map((n) => [n, IP.corps[n].lot || 0]), f: FEMMES.map((n) => [n, IP.corps[n].lot || 0]) }, DERNIER_LOT = Math.max(...[...CATALOGUE.m, ...CATALOGUE.f].map((c) => c[1]));
+export const corpsPret = (n) => { if (!arrivees.has(n)) { const p = arrive(n); p.catch(() => arrivees.delete(n)); arrivees.set(n, p); } return arrivees.get(n); };
+async function arrive(n) {
+  const I = IP.corps[n], c = corps[n], b = await C[n], t = {}, im = {}; for (const [k, [o, l, ty]] of Object.entries(I.tab)) if (ty === 'webp') im[k.slice(2)] = enImage(b.subarray(o, o + l)); else t[k] = de(b, TYPES[ty], o, l); if (t.pos instanceof Int16Array) t.pos = Float32Array.from(t.pos, (v) => v / 16000);
+  const [carte, relief, zones] = await Promise.all([charge(im.t || C[n + '_t'], true, false), charge(im.n || C[n + '_n'], false, false), c.z ? null : charge(im.z || C[n + '_z'], false, false)]); for (const x of [carte, relief, zones]) if (x) x.flipY = true;
+  const sq = squelette(I, c.sexe, c.z), G = c.gestes; c.os.value = textureOs(sq.T); for (const k in c.clips) delete c.clips[k]; Object.assign(c.clips, sq.clips); Object.assign(c, { t, T: sq.T, mat: matiere(c.os, carte, relief, c.z, I.ancres.tete.p[1] - .112, zones, I.moy), prof: profondeur(c.os, carte, c.z), pret: true, gestes: [] }); if (c.z) ajouteGestes(n, [MORT]); if (G.length) ajouteGestes(n, G); for (const T of c.attend) T.arrive(); c.attend.clear();
 }
-const DEFORME = `attribute vec4 jo,we,aA; attribute vec3 aB; uniform sampler2D osT;
+export const chargeCorps = () => Promise.all(ZOMBIES.map(corpsPret));
+// Les corps que personne ne montre encore : un par un, après l'ouverture
+export async function corpsRestants() { for (const n of [...HOMMES, ...FEMMES]) if (!corps[n].pret) { await corpsPret(n).catch(() => {}); await new Promise((f) => setTimeout(f, 90)); } }
+const DEFORME = (z) => `attribute vec4 jo,we,aA${z ? '' : ',aTeinte'}; attribute vec3 aB; uniform sampler2D osT;
   void une(int l0,int l1,float k,float p,inout vec4 r0,inout vec4 r1,inout vec4 r2){ for(int i=0;i<4;i++){ float w=we[i]*p; if(w<.004) continue; int c=int(jo[i])*3; float w0=w*(1.-k),w1=w*k;
       r0+=texelFetch(osT,ivec2(c,l0),0)*w0+texelFetch(osT,ivec2(c,l1),0)*w1; r1+=texelFetch(osT,ivec2(c+1,l0),0)*w0+texelFetch(osT,ivec2(c+1,l1),0)*w1; r2+=texelFetch(osT,ivec2(c+2,l0),0)*w0+texelFetch(osT,ivec2(c+2,l1),0)*w1; } }
-  vec4 r0,r1,r2; void osse(){ r0=r1=r2=vec4(0.); float m=aA.w; if(m<.999) une(int(aA.x),int(aA.y),aA.z,1.-m,r0,r1,r2); if(m>.001) une(int(aB.x),int(aB.y),aB.z,m,r0,r1,r2); }`;
+  vec4 r0,r1,r2; void osse(){ r0=r1=r2=vec4(0.); float m=aA.w; if(m<.999) une(int(aA.x),int(aA.y),aA.z,1.-m,r0,r1,r2); if(m>.001) une(int(aB.x),int(aB.y),aB.z,m,r0,r1,r2);${z ? '' : ' r0*=aTeinte.x;'} }`;
 const BRUIT = `float hq(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float bq(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(hq(i),hq(i+vec3(1,0,0)),f.x),mix(hq(i+vec3(0,1,0)),hq(i+vec3(1,1,0)),f.x),f.y),mix(mix(hq(i+vec3(0,0,1)),hq(i+vec3(1,0,1)),f.x),mix(hq(i+vec3(0,1,1)),hq(i+vec3(1,1,1)),f.x),f.y),f.z); } float fb(vec3 p){ return bq(p)*.5+bq(p.zxy*2.13+4.)*.27+bq(p.yzx*4.37+9.)*.15+bq(p*9.1)*.08; }`;
-function matiere(os, map, normalMap, z, oeil) {
+// Haut, bas, cheveux et toile de chacun : une couleur par nombre (-1 : celle d'origine). On garde les plis, l'usure et les motifs du vêtement, on ne change que sa teinture.
+const HABIT_V = 'varying vec4 vHa,vBa,vCh,vTo; vec4 couleur(float n){ if(n<0.) return vec4(0.); vec3 c=floor(mod(vec3(n/65536.,n/256.,n)+.001,256.))/255.; return vec4(pow(c,vec3(2.2)),1.); }';
+const HABIT_F = ' uniform sampler2D zonesT; uniform vec3 moy; varying vec4 vHa,vBa,vCh,vTo; vec3 teint(vec3 t,vec4 c,float m,float k){ float d=clamp(dot(t,vec3(.3,.55,.15))/m,0.,3.); return mix(t,c.rgb*(.1+.9*pow(d,.82)),k*c.a); }';
+function matiere(os, map, normalMap, z, oeil, zones, moy) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(.9, .9), roughness: .82, alphaTest: .42, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
-    s.uniforms.osT = os;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DEFORME}\nattribute vec4 aTeinte,acc; varying vec4 vTe,vAcc; varying vec3 vR;`)
+    s.uniforms.osT = os; if (!z) { s.uniforms.zonesT = { value: zones }; s.uniforms.moy = { value: new THREE.Vector3(...moy.map((v) => Math.max(v, .012))) }; }
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DEFORME(z)}\nattribute vec4 ${z ? 'aTeinte,' : 'aHabit,'}acc; varying vec4 vTe,vAcc; varying vec3 vR; ${z ? '' : HABIT_V}`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nosse(); objectNormal=vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal));')
-      .replace('#include <begin_vertex>', 'vec4 pp=vec4(position,1.); vec3 transformed=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp)); vTe=aTeinte; vAcc=acc; vR=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vTe,vAcc; varying vec3 vR; ${BRUIT}`)
-      .replace('#include <map_fragment>', `if(vAcc.a>.5) diffuseColor=vec4(vAcc.rgb*(.72+.36*bq(vR*38.)+.2*bq(vR*vec3(140.,30.,140.))),1.);
+      .replace('#include <begin_vertex>', 'vec4 pp=vec4(position,1.); vec3 transformed=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp)); vTe=aTeinte; vAcc=acc; vR=position;' + (z ? '' : ' vHa=couleur(aHabit.x); vBa=couleur(aHabit.y); vCh=couleur(aHabit.z); vTo=couleur(aHabit.w);'));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vTe,vAcc; varying vec3 vR; ${BRUIT}${z ? '' : HABIT_F}`)
+      .replace('#include <map_fragment>', `if(vAcc.a>.5) diffuseColor=vec4(vAcc.rgb*${z ? '' : '(vAcc.a<.9?vTo.rgb:vec3(1.))*'}(.72+.36*bq(vR*38.)+.2*bq(vR*vec3(140.,30.,140.))),1.);
         else { vec4 t=texture2D(map,vMapUv); float meche=step(.5714,vMapUv.x)*step(vMapUv.y,.25), tissu=smoothstep(.7,.95,t.a)*(1.-meche); vec3 g=vR+vTe.a*7.; float n1=fb(g*7.),n2=fb(g*vec3(46.,22.,46.)),n3=fb(g*2.6);
-          t.rgb*=mix(vec3(1.),vTe.rgb,tissu*.8); float l=dot(t.rgb,vec3(.3,.55,.15));
+          ${z ? 't.rgb*=mix(vec3(1.),vTe.rgb,tissu*.8);' : 'vec3 zo=texture2D(zonesT,vMapUv).rgb; t.rgb=teint(t.rgb,vHa,moy.x,zo.r*.94); t.rgb=teint(t.rgb,vBa,moy.y,zo.g*.94); t.rgb=teint(t.rgb,vCh,moy.z,zo.b*.86);'} float l=dot(t.rgb,vec3(.3,.55,.15));
           ${z ? `float yx=vR.y-(${(oeil || 1.6).toFixed(4)}), creux=exp(-(pow((abs(vR.x)-.033)/.026,2.)+pow(yx/.021,2.)))*step(0.,vR.z)*(1.-tissu); vec3 mort=mix(vec3(.74,.8,.6),vec3(.6,.56,.52),n3);
           t.rgb=mix(t.rgb,l*mort,mix(.82,.3,tissu)); t.rgb*=mix(.72,.6,tissu)*(1.-.75*creux); t.rgb*=mix(1.,.55+.8*n2,.6);
           float bouche=exp(-(vR.x*vR.x/.0035+pow((yx+.085)/.075,2.)))*step(0.,vR.z), sang=smoothstep(.54,.66,n1*.72+n2*.28+.34*bouche+.08*smoothstep(.9,1.4,vR.y)-.05+.09*vTe.a), troue=smoothstep(.6,.625,fb(g*vec3(9.,5.,9.)+3.))*tissu; t.rgb=mix(t.rgb,mort*vec3(.3,.26,.2)*(.5+n2),troue*.92); t.rgb=mix(t.rgb,vec3(.075,.014,.009)*(.55+n2),sang*.9*(1.-meche)); t.rgb*=mix(1.,.62+.5*n3,tissu); t.rgb*=mix(1.,.45,meche);` : ''}
           float bas=smoothstep(.75,.0,vR.y), sale=clamp(smoothstep(.38,.75,n1)*.28+bas*(.35+.5*n2)+smoothstep(.45,.7,n3)*.16,0.,1.); vec3 terre=vec3(.21,.15,.095); t.rgb=mix(t.rgb,mix(t.rgb*vec3(.78,.68,.56),terre,.3+.45*bas),sale*mix(.45,.95,tissu)*(1.-meche)); t.rgb*=mix(1.,.8+.4*n2,tissu*.5);
           diffuseColor*=t; if(meche<.5) diffuseColor.a=1.; }`)
-      .replace('#include <normal_fragment_maps>', 'if(vAcc.a<.5){\n#include <normal_fragment_maps>\n}');
+      .replace('#include <normal_fragment_maps>', `if(vAcc.a<.5){\n#include <normal_fragment_maps>\n${z ? '' : 'if(dot(normal,normalize(vViewPosition))<-.12) normal=-normal;'} }`);
   }; m.customProgramCacheKey = () => 'corps' + z + (z ? oeil : ''); return m;
 }
-function profondeur(os, map) {
+function profondeur(os, map, z) {
   const m = new THREE.MeshDepthMaterial({ map, alphaTest: .42, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => { s.uniforms.osT = os; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DEFORME}\nattribute vec4 acc; varying float vAc;`).replace('#include <begin_vertex>', 'osse(); vAc=acc.a; vec4 pp=vec4(position,1.); vec3 transformed=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp));'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAc;').replace('#include <map_fragment>', 'vec4 t=texture2D(map,vMapUv); diffuseColor.a=(vAc>.5||step(.5714,vMapUv.x)*step(vMapUv.y,.25)<.5)?1.:t.a;'); }; return m;
+  m.onBeforeCompile = (s) => { s.uniforms.osT = os; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DEFORME(z)}\nattribute vec4 acc; varying float vAc;`).replace('#include <begin_vertex>', 'osse(); vAc=acc.a; vec4 pp=vec4(position,1.); vec3 transformed=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp));'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAc;').replace('#include <map_fragment>', 'vec4 t=texture2D(map,vMapUv); diffuseColor.a=(vAc>.5||step(.5714,vMapUv.x)*step(vMapUv.y,.25)<.5)?1.:t.a;'); }; m.customProgramCacheKey = () => 'ombre' + z; return m;
 }
 
 /* ---------- Métier : des habits ordinaires, un seul signe, une teinte à peine marquée ---------- */
@@ -101,9 +111,9 @@ function bretelles(c) {
     pts.forEach(([p, n], i) => { const f = Math.min(1, Math.max(0, (i - 10) / 4)), g = [Math.cos(f * 1.57), Math.sin(f * 1.57) * s, 0]; for (const e of [-1, 1]) { const w = p.map((v, r) => v + g[r] * e * .021); let m = 0, b = 9; for (const v of V) { const q = (v[0] - w[0]) ** 2 + (v[1] - w[1]) ** 2 + (v[2] - w[2]) ** 2; if (q < b) { b = q; m = v[3]; } } pos.push(w); nor.push(n); src.push(m); } if (i) { const o = pos.length - 4; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o, o + 2, o + 1, o + 1, o + 2, o + 3); } });
   } return c.bretelles = { pos, nor, src, idx };
 }
-export function habille(nom, metier = null, mode = 'porte', role = '') {
-  const c = corps[nom], cle = [metier, mode, role].join(); if (c.cache.has(cle)) return c.cache.get(cle); const T = c.t, W = METIERS[metier] || { porte: [] }; let equip = mode === 'travail' && W.outil ? W.outil : mode === 'veille' ? [lanceA, ...W.porte.filter((e) => e[1] !== 'bras')] : W.porte; if (role === 'shaman') equip = [...equip.filter((e) => e[1] !== 'torse'), ['amulettes', 'torse']];
-  const B = equip.some((e) => e[1] === 'dos') ? bretelles(c) : null, n = T.pos.length / 3, L = equip.flatMap(([p, a, g]) => pieces['acc_' + p].map((x) => ({ ...x, a, ref: g, p0: p }))), ns = n + (B ? B.pos.length : 0) + L.reduce((s, x) => s + x.g.attributes.position.count, 0), pos = new Float32Array(ns * 3), nor = new Float32Array(ns * 3), uv = new Float32Array(ns * 2), jo = new Uint8Array(ns * 4), we = new Uint8Array(ns * 4), acc = new Float32Array(ns * 4), idx = Array.from(T.idx);
+export function habille(nom, metier = null, mode = 'porte', role = '', civil = '') {
+  const c = corps[nom], cle = [metier, mode, role, civil].join(); if (c.cache.has(cle)) return c.cache.get(cle); const W0 = civil ? coiffes(c, civil) : { L: [] }, T = { ...c.t, pos: W0.pos || c.t.pos, idx: W0.idx || c.t.idx }, W = METIERS[metier] || { porte: [] }; let equip = mode === 'travail' && W.outil ? W.outil : mode === 'veille' ? [lanceA, ...W.porte.filter((e) => e[1] !== 'bras')] : mode === 'nu' ? W.porte.filter((e) => e[1] !== 'bras') : W.porte; if (role === 'shaman') equip = [...equip.filter((e) => e[1] !== 'torse'), ['amulettes', 'torse']];
+  const B = equip.some((e) => e[1] === 'dos') ? bretelles(c) : null, n = T.pos.length / 3, L = equip.flatMap(([p, a, g]) => pieces['acc_' + p].map((x) => ({ ...x, a, ref: g, p0: p }))), ns = n + (B ? B.pos.length : 0) + W0.L.reduce((s, q) => s + q.pos.length, 0) + L.reduce((s, x) => s + x.g.attributes.position.count, 0), pos = new Float32Array(ns * 3), nor = new Float32Array(ns * 3), uv = new Float32Array(ns * 2), jo = new Uint8Array(ns * 4), we = new Uint8Array(ns * 4), acc = new Float32Array(ns * 4), idx = Array.from(T.idx);
   pos.set(T.pos); for (let i = 0; i < T.nor.length; i++) nor[i] = T.nor[i] / 127; for (let i = 0; i < T.uv.length; i++) uv[i] = T.uv[i] / 65535; jo.set(T.jo); we.set(T.we); let o = n;
   for (const { g, n: mat, a, ref, p0 } of L) {
     const A = c.ancres[a], P = g.attributes.position, N = g.attributes.normal, K = g.attributes.color, al = ALBEDO[mat], s = [1, 1, 1]; if (a === 'torse') { s[0] = borne(A.d[0] / .165, .85, 1.25) * 1.03; s[2] = borne(A.d[1] / .115, .9, 1.5) * 1.04; } else if (a === 'taille') { s[0] = borne(A.d[0] / .16, .7, 1.35) * .985; s[2] = borne(A.d[1] / .115, .7, 1.5) * .985; } else if (p0 === 'bouclier') s[0] = s[1] = s[2] = .72;
@@ -114,16 +124,20 @@ export function habille(nom, metier = null, mode = 'porte', role = '') {
       pos.set(p, (o + i) * 3); nor.set(q, (o + i) * 3); jo[(o + i) * 4] = A.os; we[(o + i) * 4] = 255; const cl = K ? [K.getX(i), K.getY(i), K.getZ(i)] : [1, 1, 1]; acc.set([cl[0] * al[0], cl[1] * al[1], cl[2] * al[2], 1], (o + i) * 4);
     } for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + o); o += P.count;
   }
-  if (B) { B.pos.forEach((p, i) => { pos.set(p, (o + i) * 3); nor.set(B.nor[i], (o + i) * 3); for (let k = 0; k < 4; k++) { jo[(o + i) * 4 + k] = T.jo[B.src[i] * 4 + k]; we[(o + i) * 4 + k] = T.we[B.src[i] * 4 + k]; } acc.set([.075, .042, .022, 1], (o + i) * 4); }); for (const i of B.idx) idx.push(i + o); }
+  if (B) { B.pos.forEach((p, i) => { pos.set(p, (o + i) * 3); nor.set(B.nor[i], (o + i) * 3); for (let k = 0; k < 4; k++) { jo[(o + i) * 4 + k] = T.jo[B.src[i] * 4 + k]; we[(o + i) * 4 + k] = T.we[B.src[i] * 4 + k]; } acc.set([.075, .042, .022, 1], (o + i) * 4); }); for (const i of B.idx) idx.push(i + o); o += B.pos.length; }
+  for (const q of W0.L) { q.pos.forEach((p, i) => { pos.set(p, (o + i) * 3); nor.set(q.nor[i], (o + i) * 3); jo.set(q.jo[i], (o + i) * 4); we.set(q.we[i], (o + i) * 4); acc.set(q.teinte[i], (o + i) * 4); }); for (const i of q.idx) idx.push(i + o); o += q.pos.length; }
   const G = { index: new THREE.BufferAttribute(new Uint16Array(idx), 1), position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 3), uv: new THREE.BufferAttribute(uv, 2), jo: new THREE.BufferAttribute(jo, 4), we: new THREE.BufferAttribute(we, 4, true), acc: new THREE.BufferAttribute(acc, 4) }; c.cache.set(cle, G); return G;
 }
 const boule = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.1);
 export class Troupe {
   constructor(nom, n = 1) {
-    this.nom = nom; this.c = corps[nom]; const a = (k) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(n * k).fill(k === 4 ? 1 : 0), k); b.setUsage(THREE.DynamicDrawUsage); return b; }; this.a = { aA: a(4), aB: a(3), aTeinte: a(4) }; this.m = new THREE.InstancedMesh(new THREE.BufferGeometry(), this.c.mat, n); this.m.customDepthMaterial = this.c.prof; this.m.castShadow = this.m.receiveShadow = true; this.geos = new Map(); this.m.setMatrixAt(0, new THREE.Matrix4());
+    this.nom = nom; this.c = corps[nom]; const a = (k) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(n * k).fill(k === 4 ? 1 : 0), k); b.setUsage(THREE.DynamicDrawUsage); return b; }; this.a = { aA: a(4), aB: a(3), aTeinte: a(4), ...(!this.c.z && { aHabit: a(4) }) }; this.m = new THREE.InstancedMesh(new THREE.BufferGeometry(), RIEN, n); this.m.castShadow = this.m.receiveShadow = true; this.geos = new Map(); this.m.setMatrixAt(0, new THREE.Matrix4()); this.civil = ''; if (this.c.pret) this.arrive(); else this.c.attend.add(this);
     if (n === 1) this.m.boundingSphere = boule.clone(); else this.m.frustumCulled = false; scene.add(this.m);
   }
-  tenue(...x) { const cle = x.join(); if (this.cle === cle) return; this.cle = cle; if (!this.geos.has(cle)) { const G = habille(this.nom, ...x), g = new THREE.BufferGeometry(); g.setIndex(G.index); for (const [k, v] of Object.entries(G)) if (k !== 'index') g.setAttribute(k, v); for (const [k, v] of Object.entries(this.a)) g.setAttribute(k, v); g.boundingSphere = boule; this.geos.set(cle, g); } this.m.geometry = this.geos.get(cle); }
+  arrive() { this.m.material = this.c.mat; this.m.customDepthMaterial = this.c.prof; if (this.veut) this.tenue(...this.veut); }
+  // L'apparence de chacun (allure.js) : couleurs, carrure, accessoires. Elle suit la troupe partout : ville, ruine, portrait.
+  habits(A) { const n = (c) => (c ? parseInt(c.slice(1), 16) : -1); this.a.aHabit.setXYZW(0, n(A.haut), n(A.bas), n(A.cheveux), n(A.toile)); this.a.aHabit.needsUpdate = true; this.a.aTeinte.setXYZW(0, A.large, 1, 1, A.graine); this.a.aTeinte.needsUpdate = true; if (this.civil !== A.acc) { this.civil = A.acc; this.cle = null; if (this.veut) this.tenue(...this.veut); } }
+  tenue(...x) { this.veut = x; if (!this.c.pret) return; const cle = x.join(); if (this.cle === cle) return; this.cle = cle; if (!this.geos.has(cle)) { const [a, b = 'porte', d = ''] = x, G = habille(this.nom, a, b, d, this.civil), g = new THREE.BufferGeometry(); g.setIndex(G.index); for (const [k, v] of Object.entries(G)) if (k !== 'index') g.setAttribute(k, v); for (const [k, v] of Object.entries(this.a)) g.setAttribute(k, v); g.boundingSphere = boule; this.geos.set(cle, g); } this.m.geometry = this.geos.get(cle); }
   teinte(i, c, graine) { this.a.aTeinte.setXYZW(i, c.r, c.g, c.b, graine); this.a.aTeinte.needsUpdate = true; }
   ligne(clip, s) { const K = this.c.clips[clip], f = (((s * K.ips) % K.n) + K.n) % K.n, a = Math.floor(f); return [K.l + a, K.l + (a + 1) % K.n, f - a]; }
   anime(i, clip, s, clip2 = clip, s2 = s, mix = 0) { this.a.aA.setXYZW(i, ...this.ligne(clip, s), mix); this.a.aB.setXYZ(i, ...this.ligne(clip2, s2)); this.a.aA.needsUpdate = this.a.aB.needsUpdate = true; }
@@ -132,6 +146,6 @@ export class Troupe {
 /* ---------- Surbrillance d'un personnage survolé ---------- */
 const halos = new Map(), teinteH = { value: 0 };
 export function haloCorps(T, fort) {
-  if (!halos.has(T.nom)) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { osT: T.c.os, k: teinteH }, vertexShader: `${DEFORME} varying vec3 n,v; void main(){ osse(); vec4 pp=vec4(position,1.); vec3 p=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp)), q=vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal)); vec4 e=modelViewMatrix*vec4(p+q*.004,1.); n=normalMatrix*q; v=-e.xyz; gl_Position=projectionMatrix*e; }`, fragmentShader: 'varying vec3 n,v; uniform float k; void main(){ float f=1.-abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.38)*(.07+.5*f*f)*k,1.); }' }); halos.set(T.nom, new THREE.Mesh(new THREE.BufferGeometry(), m)); halos.get(T.nom).frustumCulled = false; }
+  if (!halos.has(T.nom)) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { osT: T.c.os, k: teinteH }, vertexShader: `${DEFORME(T.c.z)} varying vec3 n,v; void main(){ osse(); vec4 pp=vec4(position,1.); vec3 p=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp)), q=vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal)); vec4 e=modelViewMatrix*vec4(p+q*.004,1.); n=normalMatrix*q; v=-e.xyz; gl_Position=projectionMatrix*e; }`, fragmentShader: 'varying vec3 n,v; uniform float k; void main(){ float f=1.-abs(dot(normalize(n),normalize(v))); gl_FragColor=vec4(vec3(1.,.74,.38)*(.07+.5*f*f)*k,1.); }' }); halos.set(T.nom, new THREE.Mesh(new THREE.BufferGeometry(), m)); halos.get(T.nom).frustumCulled = false; }
   const o = halos.get(T.nom); teinteH.value = fort; o.geometry = T.m.geometry; o.position.copy(T.m.position); o.rotation.copy(T.m.rotation); o.scale.copy(T.m.scale); return o;
 }

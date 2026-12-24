@@ -13,7 +13,7 @@ export function partieRuine(c, moi) { empreintes();
   const lieu = LIEU[c.bat.m] || LIEU[M.BATS.find((b) => b[0] === c.x && b[1] === c.y)?.[3]] || 'bunker', qui = Object.fromEntries(['collec', 'tech', 'tamer'].map((m) => [m, moi.metier === m])); qui.guide = moi.role === 'guide';
   const R = creeRuine({ graine: M.hache('ruine' + c.x + ',' + c.y + J.jour), lieu, qui }), range = (k) => { const plein = M.peutPrendre(k); M.ajoute(plein ? R.zone().sol : J.sac, k); return !plein; };
   // Une arme se sert comme dehors : on prête à la case les zombies du couloir, le temps du coup
-  const frappe = (k, f) => { const z = M.ici(), a = [z.z, z.morts], n = R.zone().status.zombies.active; z.z = n; const t = f(J.sac), tue = z.z < n; [z.z, z.morts] = a; R.attaque(tue); return { t, fait: tue ? 'tue' : 'rate' }; };
+  const frappe = (k, f) => { const z = M.ici(), a = [z.z, z.morts], n = R.zone().status.zombies.active; z.z = n; const t = f(J.sac), tue = z.z < n; [z.z, z.morts] = a; R.attaque(tue); return { t, fait: tue ? 'tue' : 'rate', coup: M.coupJoue() }; };
   const P = {
     R, lieu, nom: c.bat.n, sac: () => J.sac, sacMax: () => J.sacMax + M.combien(J.sac, 'bag') * 2, sol: () => R.zone().sol,
     prend(k) { const x = M.peutPrendre(k); if (x) return x; M.retire(P.sol(), k); M.ajoute(J.sac, k); return ''; },

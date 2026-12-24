@@ -21,15 +21,17 @@ L'extension pose la ville en 3D derrière les vraies pages du jeu, sur Chrome, E
 - Tourner autour de la ville, cliquer une maison, le puits ou la banque pour ouvrir sa page, un bâtiment pour lire sa fiche.
 - Voir à la banque et au sol les vrais objets du jeu, chacun avec son modèle 3D.
 - Changer l'heure et le jour (réglage en bas à gauche, dans la démo seulement).
+- Tout régler avec le « God mode », juste au-dessus (dans la démo seulement) : PA, états, objets, habitants, chantiers, zombies, carte.
 - Lire la gazette, le registre et le forum, prendre son eau, participer à un chantier, fabriquer à l'atelier.
 - Sortir par la Grande Porte, se déplacer dans l'Outre-Monde, fouiller, explorer un hôpital, un hôtel et un bunker abandonnés.
 - Passer la nuit et découvrir la gazette du lendemain.
+- Trouver les clins d'œil cachés aux autres jeux de Motion Twin (dessinés pour ce projet, sans image reprise ni effet sur la partie).
 
 ![L'écran de chargement](docs/chargement.jpg)
 
 ## Donner son avis
 
-Ouvrez un [ticket](https://github.com/flojul/myhordes-portail-3d/issues) : ce qui plaît, ce qui gêne, ce qui rame (avec votre navigateur et votre appareil).
+Ouvrez un [ticket](https://github.com/flojul/myhordes-portail-3d/issues/new?template=bug.yml), ou cliquez « Signaler un bug » en bas à gauche du portail : ce qui plaît, ce qui gêne, ce qui rame (avec votre navigateur et votre appareil).
 
 ## Pour les développeurs
 

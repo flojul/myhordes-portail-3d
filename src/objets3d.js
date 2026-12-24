@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { etat, rendu, scene, cam, composeur, pieces, lire, parties, serie, oublie } from './base.js';
 import { O, id } from './jeu.js';
 import { hauteur } from './camps.js';
+import { ARMES } from './armes-regles.js';
 import modeles from '../assets/modeles/objets.glb';      // pas d'import() ici : il fait recopier tout le programme en mémoire (près de 400 Mo)
 
 const LOT_MAX = 1024, CASSE = new THREE.Color(.62, .56, .5), NEUF = new THREE.Color(1, 1, 1);
+export const tenus = new Map();                          // les armes, pour les mettre en main (armes.js) : clé -> [géométries], matière
 let lot = null; const P = {};                            // un seul dessin pour tous les objets ; P : clé -> géométrie et taille
 /* Ce que l'objet montre : son modèle, ou la pièce générale (u_…) d'un objet inconnu */
 const GENRE = { Rsc: 'u_planches', Food: 'u_vivres', Drug: 'u_vivres' };
@@ -21,7 +23,7 @@ export async function chargeObjets() {
   const m = await lire(modeles); await souffle(); const L = m.scene.children.map((n) => { const { g, m: matiere } = parties(n)[0]; g.computeBoundingBox(); return [n.userData.name.slice(2), g, matiere, n.userData]; }).sort((a, b) => !!a[3].base - !!b[3].base), M1 = L[0][2]; await souffle();
   M1.color.setScalar(1.35); for (const t of [M1.map, M1.normalMap, M1.roughnessMap, M1.emissiveMap]) { t.anisotropy = 4; rendu.initTexture(t); await souffle(); }
   const n = new THREE.BatchedMesh(LOT_MAX, L.reduce((s, [, g]) => s + g.attributes.position.count, 0), L.reduce((s, [, g]) => s + g.index.count, 0), M1); n.castShadow = n.receiveShadow = true; n.frustumCulled = false;
-  for (let i = 0; i < L.length; i++) { const [k, g, , { pas, base }] = L[i], q = P[base]; P[k] = q ? { ...q, plus: n.addGeometry(g), ...taille(g.boundingBox.union(q.b)) } : { g: n.addGeometry(g), b: g.boundingBox, ...taille(g.boundingBox), pas }; if (i % 50 === 49) await souffle(); }
+  for (let i = 0; i < L.length; i++) { const [k, g, , { pas, base }] = L[i], q = P[base]; P[k] = q ? { ...q, plus: n.addGeometry(g), ...taille(g.boundingBox.union(q.b)) } : { g: n.addGeometry(g), b: g.boundingBox, ...taille(g.boundingBox), pas }; if (ARMES[k]) tenus.set(k, { L: base ? [L.find((x) => x[0] === base)[1], g] : [g], m: M1 }); if (i % 50 === 49) await souffle(); }
   n.setColorAt(n.addInstance(0), NEUF); n.deleteInstance(0); scene.add(n); rendu.setRenderTarget(etat.leger ? null : composeur.readBuffer); const prete = rendu.compileAsync(n, cam, scene); rendu.setRenderTarget(null); await prete; lot = n;
 }
 

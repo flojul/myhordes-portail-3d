@@ -121,7 +121,7 @@ async function chargeTout() {
 }
 /* ---------- Dehors : la case, telle que la page du jeu l'affiche. Aucune requête : tout est déjà à l'écran ---------- */
 // Dehors, le jeu ne donne plus la ville. On garde donc, dans ce navigateur seulement, la dernière vue : maisons, chantiers, banque.
-const videChantiers = () => { CH.forEach((k) => { k.fait = 0; k.connu = false; k.niv = 0; k.reco = 0; k.votes = 0; }); REEL.inconnus = []; };
+const SANS_ETAT = { campe: false, creuse: false, attend: false, mene: false, terreur: false, ivre: false, blesse: 0 }, videChantiers = () => { CH.forEach((k) => { k.fait = 0; k.connu = false; k.niv = 0; k.reco = 0; k.votes = 0; }); REEL.inconnus = []; };
 let ville = null; const noteVille = (d) => { ville = villeAffichee(d) || ville; return ville; };
 const retiensVille = () => { if (!REEL.extension || !ville || !derniers.length) return; garde.ville = { id: ville.id, nom: REEL.nom, jour: J.jour, t: Date.now(), gens: derniers.map(({ coffre, ...c }) => c), chantiers: listeCh.map(({ p, l, c, a, v }) => ({ p, l, c, a, v })), banque: [...banque], T: { defense: T.defense, porte: T.porte, eau: T.eau } }; retiens(); };
 async function chargeDehors(d) {
@@ -140,7 +140,7 @@ function suisDehors(d) {
   // Le jeu ne dit pas si un abri a été aménagé : on le devine quand les chances montent après avoir dépensé des PA sur place
   if (meme && a0?.palier != null && c.palier > a0.palier && a0.z === c.z && J.pa < a0.pa) c.camp++;
   if (v.sol) c.sol.splice(0, c.sol.length, ...objetsVus(v.sol)); if (v.sac) { J.sac.splice(0, J.sac.length, ...objetsVus(v.sac.L)); J.sacMax = v.sac.L.length + v.sac.libres; }
-  const vus = new Map(v.gens.map((g) => [g.pseudo, g])); M.suite.length = 0; for (const q of citoyens) { if (q === M.moi()) continue; const g = vus.get(q.pseudo), la = q.dehors?.[0] === v.x && q.dehors?.[1] === v.y; if (g) { Object.assign(q, { dehors: [v.x, v.y], enligne: g.enligne, campe: g.campe, creuse: g.creuse }); if (g.suit) M.suite.push(q); if (g.campe && !c.camp) c.camp = 1; } else if (la) q.dehors = null; if (!g) q.campe = false; }
+  const vus = new Map(v.gens.map((g) => [g.pseudo, g])); M.suite.length = 0; for (const q of citoyens) { if (q === M.moi()) continue; const g = vus.get(q.pseudo), la = q.dehors?.[0] === v.x && q.dehors?.[1] === v.y; if (g) { Object.assign(q, { dehors: [v.x, v.y], enligne: g.enligne, campe: g.campe, creuse: g.creuse, attend: g.attend, mene: g.mene, terreur: g.terreur, ivre: g.ivre, blesse: g.blesse }); if (g.suit) M.suite.push(q); if (g.campe && !c.camp) c.camp = 1; } else if (la) q.dehors = null; if (!g) Object.assign(q, SANS_ETAT); }
   Object.assign(J, { lieu: 'dehors', x: v.x, y: v.y, cache: v.cache, escorte: v.escorte && !v.mene, fuite: false }); M.moi().dehors = [v.x, v.y]; REEL.recu?.({ quoi: 'lieu', chemin: 'beyond/desert' });
   const change = [...carte.values()].some((q) => avant.get(q) !== dessin(q)); REEL.dehors?.({ sort: av.lieu === 'ville' && v.porte, pose: av.lieu !== 'dehors' && !v.porte, bouge: av.lieu === 'dehors' && !meme, tue: meme && a0 ? Math.max(0, Math.min(v.tues - a0.morts, a0.z - v.z)) : 0, zombies: !meme || a0?.z !== v.z || a0?.morts !== v.tues, carte: change });
 }
@@ -149,7 +149,7 @@ export function corpsVus(c) { const L = (c.corps ||= []); while (L.length > c.mo
 let enAttente = null; REEL.debut = () => { if (REEL.enDehors) { const d = REEL.enDehors; REEL.enDehors = null; if (REEL.ouvertDedans) { entete(d); signe = signeDe(d); REEL.explore(); } else suisDehors(d); } if (enAttente) { const m = enAttente; enAttente = null; change(m); } if (REEL.manque?.length) setTimeout(() => { const q = REEL.manque; REEL.manque = []; if (J.lieu === 'ville') relit(q, 'rattrapage').then(() => { REEL.apres?.(); retiensVille(); }, () => REEL.incomplet?.()); }, 4000); };
 async function retourVille(d, lieu) {
   vue = { lieu, t: Date.now(), d };
-  if (REEL.sansVille) return location.reload(); signeD = ''; noteVille(d); J.lieu = 'ville'; J.x = J.y = 0; J.cache = J.escorte = false; M.suite.length = 0; M.moi().dehors = null; REEL.rentre?.(); for (const k of ['ville', 'citoyens', 'chantiers', 'banque']) vu[k] = 0;
+  if (REEL.sansVille) return location.reload(); signeD = ''; noteVille(d); J.lieu = 'ville'; J.x = J.y = 0; J.cache = J.escorte = false; M.suite.length = 0; for (const q of citoyens) Object.assign(q, SANS_ETAT); M.moi().dehors = null; REEL.rentre?.(); for (const k of ['ville', 'citoyens', 'chantiers', 'banque']) vu[k] = 0;
   await relit(['ville', 'citoyens', 'chantiers', 'banque'], 'rentrer').catch((e) => console.info(e.message)); retiensVille();
 }
 // Même règle que le jeu : ouvrir une page la lit, et rien ne part tout seul. Aucune lecture sans geste du joueur.
