@@ -3,6 +3,7 @@
 import * as M from './jeu.js';
 import { J, T, O, CH, carte, cle, banque, citoyens, hache } from './jeu.js';
 import D from './jeu.json';
+import NOMS from './noms.json';      // chantiers et bâtiments : nom français -> anglais, allemand, espagnol, tels que dans les fichiers de traduction du jeu
 import { G } from './images.js';
 import { nommeVille } from './donnees.js';
 import { DEHORS, lisDehors, villeAffichee } from './dehors.js';
@@ -30,7 +31,7 @@ function carteAffichee(d) {
 function poseCarte(r) {
   const g = r.geo, Z = new Map(r.zones.map((z) => [cle(z.x, z.y), z])); REEL.geo = g; const B = new Map(D.batiments.map((b) => [plat(b.n), b])), m = new Map(M.BATS.map((b) => [plat(b[2]), b[3]]));
   for (let y = g.y0; y <= g.y1; y++) for (let x = g.x0; x <= g.x1; x++) {
-    const z = Z.get(cle(x, y)), n = z?.r && (x || y) ? z.r.n : '', b = n && (B.get(plat(n)) || { n, i: '', de: 0, a: 0, x: z.r.e ? 1 : 0, q: '', o: [] });
+    const z = Z.get(cle(x, y)), n = z?.r && (x || y) ? enFrancais(z.r.n) : '', b = n && (B.get(plat(n)) || { n, i: '', de: 0, a: 0, x: z.r.e ? 1 : 0, q: '', o: [] });
     const av = carte.get(cle(x, y)), n0 = { x, y, z: z?.z ?? [0, 2, 4, 8, 12][z?.d] ?? 0, exact: z?.z != null || (!x && !y), danger: z?.d, etat: z ? z.t ? 'vue' : 'passee' : 'inconnue', epuise: z?.tg === 5, bat: b ? { ...b, m: m.get(plat(n)) || 'r_maison', sable: z.r.b ? 1 : 0, vide: false } : null, marque: z?.tg && z.tg !== 5 ? M.MARQUES[1] : '' }; if (av) Object.assign(av, n0); else carte.set(cle(x, y), { ...n0, morts: 0, fouilles: 0, sol: [], camp: 0, chat: [], fouilleA: -99 });
   }
   if (!carte.has('0,0')) carte.set('0,0', { x: 0, y: 0, z: 0, etat: 'vue', sol: [], chat: [], marque: '', bat: null });
@@ -44,6 +45,8 @@ async function lit(chemin, page) {                // trois lectures à la fois a
 }
 const page = async (p) => affiche(p) || lit('/jx/town/' + p, true), json = (p) => lit('/rest/v1/game/' + p), txt = (e) => (e?.textContent || '').replace(/\s+/g, ' ').trim(), nb = (s) => parseInt(String(s).replace(/[^\d-]/g, ''), 10) || 0;
 const plat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+// Le jeu parle la langue du joueur : on retrouve le nom français, celui de nos données
+const parNom = (L) => new Map(Object.entries(L).flatMap(([n, T]) => [n, ...T].map((x) => [plat(x), n]))), BATIMENTS = parNom(NOMS.batiments), CHANTIERS = parNom(NOMS.chantiers), enFrancais = (n) => BATIMENTS.get(plat(n)) || n;
 
 /* ---------- Correspondances : numéros du jeu -> nos clés (lues une fois par version du jeu, puis gardées) ---------- */
 const parIcone = new Map(Object.entries(O).map(([k, d]) => [d.i, k])), icone = (u) => decodeURIComponent(u).match(/\/(?:item\/item_|building\/|ruin\/|status\/|roles\/|professions\/|home\/)([^/]+?)(?:\.[0-9a-f]{8})?\.\w+$/)?.[1] || '';
@@ -80,18 +83,18 @@ const LIT = {
     const d = await page('citizens'), L = []; entete(d);
     for (const e of d.querySelectorAll('.citizens-list > .row-flex')) {
       const u = e.querySelector('[x-citizen-id]'); if (!u) continue; const I = [...u.querySelectorAll(':scope > div:first-child img')].map((i) => i.getAttribute('src')), pro = I.find((s) => s.includes('/professions/')), mort = !!e.querySelector('.citizen-dead'), role = I.filter((s) => s.includes('/roles/')).map(icone)[0] || '', ou = [...(e.querySelector('.location')?.childNodes || [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' '), xy = ou.match(/\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]/);
-      const c = { visite: +(e.querySelector('[x-ajax-href*="/town/visit/"]')?.getAttribute('x-ajax-href') || e.querySelector('[x-visit-path]')?.getAttribute('x-visit-path') || '').split('/town/visit/')[1] || 0, id: +u.getAttribute('x-citizen-id'), pseudo: txt(u.querySelector('.username')), moi: e.classList.contains('me'), vivant: !mort, enligne: !!e.querySelector('.citizen-online'), metier: icone(pro || '') in M.nomMetier ? icone(pro) : 'basic', role: /shaman/.test(role) ? 'shaman' : /guide/.test(role) ? 'guide' : /cata/.test(role) ? 'cata' : '', banni: I.some((s) => /banished/.test(s)), corps: mort && I.some((s) => /small_warning/.test(s)), recycle: I.some((s) => /home_recycled/.test(s)) ? 15 : 0, annonce: txt(u.querySelector('.cite')), dehors: xy ? [+xy[1], +xy[2]] : /portes/i.test(ou) ? [0, 0] : null, coffre: [] };
+      const c = { visite: +(e.querySelector('[x-ajax-href*="/town/visit/"]')?.getAttribute('x-ajax-href') || e.querySelector('[x-visit-path]')?.getAttribute('x-visit-path') || '').split('/town/visit/')[1] || 0, id: +u.getAttribute('x-citizen-id'), pseudo: txt(u.querySelector('.username')), moi: e.classList.contains('me'), vivant: !mort, enligne: !!e.querySelector('.citizen-online'), metier: icone(pro || '') in M.nomMetier ? icone(pro) : 'basic', role: /shaman/.test(role) ? 'shaman' : /guide/.test(role) ? 'guide' : /cata/.test(role) ? 'cata' : '', banni: I.some((s) => /banished/.test(s)), corps: mort && I.some((s) => /small_warning/.test(s)), recycle: I.some((s) => /home_recycled/.test(s)) ? 15 : 0, annonce: txt(u.querySelector('.cite')), dehors: xy ? [+xy[1], +xy[2]] : /portes|at gates|am stadttor|en el portal/i.test(ou) ? [0, 0] : null, coffre: [] };
       const niv = [...e.querySelectorAll('img')].map((i) => i.getAttribute('src')).find((s) => s.includes('/home/home_lv')); if (niv) c.niveau = +niv.match(/home_lv(\d)/)[1];
       for (const i of u.querySelector('.tooltip ul.inventory')?.querySelectorAll('li.item img') || e.querySelectorAll('ul.inventory li.item img')) M.ajoute(c.coffre, cleObjet(icone(i.getAttribute('src')), i.alt, i.getAttribute('src'))); L.push(c);
     } return L;
   },
   async chantiers(memoire) {
-    const L = memoire || Object.values((await json('town/core/building/list')).buildings || {}), N = await noms('buildings', L.map((b) => b.p)), P = new Map(CH.map((k) => [plat(k.n), k])), I = new Map(CH.map((k) => [k.i, k])); REEL.inconnus = [];
+    const L = memoire || Object.values((await json('town/core/building/list')).buildings || {}), N = await noms('buildings', L.map((b) => b.p)), P = new Map(CH.map((k) => [k.n, k])), I = new Map(CH.map((k) => [k.i, k])); REEL.inconnus = [];
     CH.forEach((k) => { k.fait = 0; k.connu = false; k.plan ||= 1; k.niv = 0; k.reco = 0; k.votes = 0; });
-    for (const b of L) { const [n, i] = N[b.p], k = P.get(plat(n)) || I.get(i); if (!k) { REEL.inconnus.push(n); continue; } k.connu = true; k.jeu = b.i; k.niv = b.l; if (b.c) k.fait = k.pa; else { k.pa = b.a[1]; k.fait = b.a[0]; } if (b.v) k.reco = 1; } listeCh = L;
+    for (const b of L) { const [n, i] = N[b.p], k = P.get(CHANTIERS.get(plat(n))) || I.get(i); if (!k) { REEL.inconnus.push(n); continue; } k.connu = true; k.jeu = b.i; k.niv = b.l; if (b.c) k.fait = k.pa; else { k.pa = b.a[1]; k.fait = b.a[0]; } if (b.v) k.reco = 1; } listeCh = L;
   },
   async banque() { garde.banque ||= {}; const v = REEL.nom; if (!garde.banque[v]) { const d = await page('bank'); garde.banque[v] = +d.querySelector('[data-inventory-b-type="bank"]')?.dataset.inventoryBId; retiens(); } await inventaire(garde.banque[v], banque); },
-  async porte() { const d = await page('door'); entete(d); const t = txt(d.body); T.porte = /Portes ouvertes/i.test(t) ? 1 : 0; },
+  async porte() { const d = await page('door'); entete(d); T.porte = d.querySelector('.town-banner-door-open') ? 1 : 0; },
   async carte() { poseCarte(REEL.extension ? carteAffichee(affiche('door') || (await visite('door'), vue.d)) : await json('map/satellite/map')); },
   async registre() {
     if (REEL.extension) { const d = affiche(), g = GENRE[vue?.lieu]; if (!d || !g) return; const L = [...d.querySelectorAll('hordes-log .log-entry')].map((e) => ({ h: txt(e.querySelector('.log-part-time')), g, t: e.querySelector('.log-part-entry-hidden') ? 'Entrée raturée.' : txt(e.querySelector('.container')) })), R = [...M.REG.filter((e) => e.g !== g), ...L.reverse()].sort((a, b) => a.h.localeCompare(b.h)); M.REG.splice(0, M.REG.length, ...R); return; }
@@ -136,7 +139,7 @@ function suisDehors(d) {
   const v = lisDehors(d, icone); if (!v) return; noteVille(d); entete(d); signe = signeDe(d); const s = JSON.stringify([v, J.pa, [...d.querySelectorAll('hordes-map .zone')].map((z) => z.className + txt(z.querySelector('.count'))).join().replace(/\s+/g, ' ')]); if (s === signeD && J.lieu === 'dehors') return REEL.recu?.({ quoi: 'lieu', chemin: 'beyond/desert' }); signeD = s;
   const av = { lieu: J.lieu, x: J.x, y: J.y, cache: J.cache, pa: J.pa }, k = cle(v.x, v.y), meme = av.lieu === 'dehors' && av.x === v.x && av.y === v.y, c0 = carte.get(k), a0 = c0 && { z: c0.z, morts: c0.morts, palier: c0.palier, pa: c0.pa }, dessin = (c) => c.etat + (c.bat ? c.bat.m + c.bat.sable : '') + (c.x === v.x && c.y === v.y ? '' : c.z), avant = new Map([...carte.values()].map((c) => [c, dessin(c)]));
   poseCarte(carteAffichee(d)); const c = carte.get(k); if (!c) return; Object.assign(c, { z: v.z, exact: true, etat: 'vue', morts: v.tues, epuise: v.epuise || c.epuise, bloque: v.bloque, creuse: v.creuse, palier: v.palier ?? c.palier ?? null, danger: undefined, pa: J.pa });
-  if (v.ruine && !v.porte) { const b = c.bat || { n: v.ruine.nom || 'Bâtiment', i: '', de: 0, a: 0, q: '', o: [], m: 'r_maison' }; c.bat = { ...b, sable: v.ruine.sable, vide: false }; }
+  if (v.ruine && !v.porte) { const b = c.bat || { n: enFrancais(v.ruine.nom) || 'Bâtiment', i: '', de: 0, a: 0, q: '', o: [], m: 'r_maison' }; c.bat = { ...b, sable: v.ruine.sable, vide: false }; }
   // Le jeu ne dit pas si un abri a été aménagé : on le devine quand les chances montent après avoir dépensé des PA sur place
   if (meme && a0?.palier != null && c.palier > a0.palier && a0.z === c.z && J.pa < a0.pa) c.camp++;
   if (v.sol) c.sol.splice(0, c.sol.length, ...objetsVus(v.sol)); if (v.sac) { J.sac.splice(0, J.sac.length, ...objetsVus(v.sac.L)); J.sacMax = v.sac.L.length + v.sac.libres; }

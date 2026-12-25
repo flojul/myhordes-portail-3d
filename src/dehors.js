@@ -2,8 +2,9 @@
 // Rien n'est demandé au jeu ni calculé : on relève ce qui est à l'écran, et la ville 3D le montre.
 const txt = (e) => (e?.textContent || '').replace(/\s+/g, ' ').trim(), nb = (s) => parseInt(String(s).replace(/[^\d-]/g, ''), 10) || 0;
 export const DEHORS = /^beyond\/desert(\/|$)/;
-// Les huit phrases du jeu sur les chances de survie, de la pire à la meilleure
-const PALIERS = [/quasi nulles/i, /très faibles/i, /sont faibles/i, /limitées/i, /satisfaisantes/i, /correctes/i, /élevées/i, /optimales/i];
+// Les huit phrases du jeu sur les chances de survie (français, anglais, allemand, espagnol), de la pire à la meilleure
+const PALIERS = [/quasi nulles|hee haw|quasi null|casi nulas/i, /très faibles|really poor|sehr gering|muy pocas/i, /sont faibles|are poor|hier gering|son pocas/i, /limitées|are limited|mittelmäßig|son reducidas/i,
+  /satisfaisantes|satisfactory|zufriedenstellend|son aceptables/i, /correctes|are decent|hier korrekt|son buenas/i, /élevées|are good|hier gut|son altas/i, /optimales|are optimal|hier optimal|son óptimas/i];
 
 // Le bandeau du jeu dit de quelle ville il s'agit
 export const villeAffichee = (d) => { const h = d.querySelector('.game-clock[data-town-id]'); return h ? { id: +h.dataset.townId, nom: txt(h.querySelector('.town-name')), jour: nb(txt(h.querySelector('.day-number'))) } : null; };
