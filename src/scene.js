@@ -10,7 +10,7 @@ import * as M from './jeu.js';
 import { REEL, charge as chargePartie, peupleReel, lisMonSexe, ouvreLieu, corpsVus, signale } from './partie.js';
 import { J, T, O, id, citoyens, ch, fini, NIVEAUX, VILLE, carte, cle, hache } from './jeu.js';
 import { brancher, ouvre, ferme, encore, tiroir, page, etatZ, plie, horloge, enArriere, ouvreCh, coche } from './pages.js';
-import { AFF } from './affichage.js';
+import { AFF, garde } from './affichage.js';
 import { ciel, essaiCiel } from './ciel.js'; import * as outre from './outremonde.js'; import { atmosphere, essaiAtmo, vent, drapeaux, mirage } from './atmosphere.js'; import { sons, essaiSons } from './sons.js';
 import { bouton, actions, rang, dit, refus, petit } from './ui.js'; import { godmode } from './godmode.js';
 import { coupReel, oublie as oublieCoup } from './arme-reelle.js'; import { engage, avance as avanceCombat, finis, animeEffets, essai as essaiArmes } from './armes.js'; import { chantiers as trous, prepare as apprendFouille, phase, depart, DUREE as FOUILLE, essai as essaiFouille } from './fouille.js';
@@ -638,7 +638,7 @@ function tireP() {
 }
 
 /* ---------- Commandes ---------- */
-let auto = true, nuitVa = null; async function leger(v) { if (etat.pret) { rendu.setRenderTarget(v ? null : composeur.readBuffer); const f = rendu.compileAsync(scene, cam); rendu.setRenderTarget(null); await f; } etat.leger = v; redecor(); soleil.shadow.mapSize.setScalar(v ? 1536 : 4096); soleil.shadow.map?.dispose(); soleil.shadow.map = null; taille(); }
+let auto = true, nuitVa = null; async function leger(v, vite) { if (etat.pret && !vite) { /* vite : machine déjà débordée, préparer à côté de la ville lourde prendrait trop de temps */ rendu.setRenderTarget(v ? null : composeur.readBuffer); const f = rendu.compileAsync(scene, cam); rendu.setRenderTarget(null); await f; } etat.leger = v; redecor(); soleil.shadow.mapSize.setScalar(v ? 1536 : 4096); soleil.shadow.map?.dispose(); soleil.shadow.map = null; taille(); }
 if (AFF.leger) { auto = false; leger(true); } if (AFF.ombrage) ombrage(true);
 function redecor() { if (ancre) { const [x, y] = ancre; ancre = null; decor(x, y); } }
 function metHeure(h) { J.heure = etat.heure = Math.min(24, h); heure(); tiroir(); }
@@ -742,7 +742,7 @@ function image(ms) {
   compte(ms);
 }
 function compte(ms) {
-  images++; if (ms - depuis > 1000) { if (REEL.actif) { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; if (h !== etat.heure) { J.heure = etat.heure = h; heure(); } } horloge(); const f = $('#fait'); if (f && choisi) f.textContent = fait(choisi); const n = Math.round(images * 1000 / (ms - depuis)); $('#ips').textContent = `${n}`; const i2 = $('#ips2'); if (i2) i2.textContent = n; images = 0; depuis = ms; lent = n > 1 && n < 30 && document.visibilityState === 'visible' ? lent + 1 : 0; /* 1 image par seconde : fenêtre recouverte, ralentie par le navigateur, pas une machine lente */ if (auto && lent > 4 && !etat.leger) { auto = false; leger(true); } }
+  images++; if (ms - depuis > 1000) { if (REEL.actif) { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; if (h !== etat.heure) { J.heure = etat.heure = h; heure(); } } horloge(); const f = $('#fait'); if (f && choisi) f.textContent = fait(choisi); const n = Math.round(images * 1000 / (ms - depuis)); $('#ips').textContent = `${n}`; const i2 = $('#ips2'); if (i2) i2.textContent = n; images = 0; depuis = ms; lent = n < 30 && document.visibilityState === 'visible' && (n > 1 || document.hasFocus()) ? lent + (n < 10 ? 2 : 1) : 0; /* 1 image par seconde sans le focus : fenêtre recouverte, ralentie par le navigateur, pas une machine lente */ if (auto && lent > 4 && !etat.leger) { auto = false; AFF.leger = true; garde(); leger(true, n < 10); dit('L’image était trop lente : mode léger activé. Il se règle dans « Affichage ».'); } }
 }
 // La carte graphique prépare ses programmes en parallèle : autant commencer dès que la ville et ses feux sont là, avec la lumière et la cible de l'image finale
 function prepare() { heure(); rendu.setRenderTarget(etat.leger ? null : composeur.readBuffer); rendu.compileAsync(scene, cam).catch(() => {}); rendu.setRenderTarget(null); }
