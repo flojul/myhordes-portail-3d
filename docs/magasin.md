@@ -14,13 +14,16 @@ Publiée le 2026-12-26 : <https://chromewebstore.google.com/detail/portail-3d-po
 ## Envoi automatique depuis GitHub
 `.github/workflows/magasin.yml` envoie chaque version publiée sur GitHub au magasin et demande l'examen. Sans les réglages ci-dessous, il n'envoie rien.
 
-1. Sur <https://console.cloud.google.com> : créer un projet, puis chercher « Chrome Web Store API » et l'activer.
-2. « IAM et administration » → « Comptes de service » → créer un compte, sans lui donner de rôle. Copier son adresse (`…@….iam.gserviceaccount.com`).
-3. Dans ce compte de service : « Clés » → « Ajouter une clé » → « JSON ». Un fichier est téléchargé : c'est un **secret**, à ne montrer à personne.
-4. Tableau de bord du magasin → « Compte » (Account) : ajouter l'adresse du compte de service. Un seul est permis par éditeur.
-5. Tableau de bord du magasin → « Éditeur » → « Paramètres » (Publisher → Settings) : copier l'identifiant d'éditeur.
-6. GitHub → Settings → Secrets and variables → Actions : secret `CWS_CLE` (tout le contenu du fichier JSON) et, dans l'onglet Variables, `CWS_EDITEUR` (l'identifiant d'éditeur). Effacer ensuite le fichier JSON.
-7. GitHub → Actions → « Envoyer au Chrome Web Store » → « Run workflow », case « Vérifier l'accès seulement » cochée : l'accès est essayé, rien n'est envoyé.
+Réglé le 2026-12-27. Pour le refaire, avec le même compte Google que le magasin :
+
+1. **Projet.** <https://console.cloud.google.com/projectcreate> : donner un nom, « Créer », puis vérifier que ce projet est choisi dans la liste en haut de la page.
+2. **Accès au magasin.** <https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com> : « Activer ».
+3. **Compte robot.** <https://console.cloud.google.com/iam-admin/serviceaccounts> → « Créer un compte de service », un nom, puis « OK » sans ajouter de rôle. Copier son adresse (`…@….iam.gserviceaccount.com`).
+4. **Clé.** Cliquer cette adresse → onglet « Clés » → « Ajouter une clé » → « Créer une clé » → « JSON » → « Créer ». Le fichier téléchargé est un **secret**, à ne montrer à personne.
+5. **Autoriser le robot.** <https://chrome.google.com/webstore/devconsole> → menu de gauche, « Paramètres » (sous « Éditeur ») → tout en bas, champ « Compte de service » (pas « Comptes des testeurs de confiance ») : coller l'adresse, puis « Ajouter un compte de service ». Un seul est permis par éditeur.
+6. **Identifiant.** Même page, en haut : copier « ID de l'éditeur ».
+7. **GitHub.** Settings → Secrets and variables → Actions : secret `CWS_CLE` (tout le contenu du fichier JSON, accolades comprises) et, dans l'onglet Variables, `CWS_EDITEUR` (l'ID de l'éditeur). Effacer ensuite le fichier JSON.
+8. **Essai.** Actions → « Envoyer au Chrome Web Store » → « Run workflow », case « Vérifier l'accès seulement » cochée : l'accès est essayé, rien n'est envoyé.
 
 Clé perdue ou montrée par erreur : la supprimer dans Google Cloud (« Clés »), en créer une autre et remplacer le secret.
 
@@ -44,6 +47,9 @@ Augmenter `version` dans `extension/manifest.json`, refaire le ZIP, « Package �
 > Il faut un compte MyHordes et un citoyen en ville. Conçu pour ordinateur.
 >
 > Gratuit, sans usage commercial, code ouvert (AGPL-3.0) : https://github.com/flojul/myhordes-portail-3d. Images et textes du jeu : MyHordes, d'après Hordes de Motion Twin, CC BY-NC-SA 4.0. Ni fait ni approuvé par l'équipe de MyHordes ou par Motion Twin.
+
+## Ce qui change entre les deux versions
+La copie GitHub se met à jour elle-même (`extension/maj/`, liste des fichiers écrite par `outils/maj.mjs` dans `site/maj/`). Le magasin interdit d'aller chercher du code ailleurs : `outils/magasin.mjs` enlève tout cela du paquet et s'arrête s'il en reste. Dans les deux, `avis.js` propose de recharger la page du jeu quand l'extension vient d'être remplacée.
 
 ## Page « Confidentialité »
 - **Objectif unique :** afficher en 3D la ville du joueur sur les sites du jeu MyHordes.

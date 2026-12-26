@@ -1,11 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Portail 3D pour MyHordes (non officiel)",
-  "version": "0.6.4",
-  "description": "Votre ville MyHordes en 3D derrière les vraies pages du jeu. Non officiel : ne joue pas à votre place, n'envoie rien ailleurs.",
+  "version": "0.6.5",
+  "description": "Votre ville MyHordes en 3D derrière les vraies pages du jeu. Non officiel : ne joue pas à votre place, n'envoie rien de la partie.",
   "icons": { "16": "icones/16.png", "32": "icones/32.png", "48": "icones/48.png", "128": "icones/128.png" },
   "minimum_chrome_version": "111",
-  "content_scripts": [{ "matches": ["https://myhordes.eu/*", "https://myhordes.de/*", "https://myhordes.fr/*", "https://myhord.es/*", "http://myhordes.localhost/*"], "css": ["bandeau.css"], "js": ["exploration.js", "bandeau.js", "fleches.js", "agression.js", "pont.js"], "run_at": "document_idle" }],
+  "background": { "service_worker": "maj/fond.js", "type": "module" },
+  "options_page": "maj/maj.html",
+  "content_scripts": [{ "matches": ["https://myhordes.eu/*", "https://myhordes.de/*", "https://myhordes.fr/*", "https://myhord.es/*", "http://myhordes.localhost/*"], "css": ["bandeau.css"], "js": ["avis.js", "exploration.js", "bandeau.js", "fleches.js", "agression.js", "pont.js"], "run_at": "document_idle" }],
   "web_accessible_resources": [{ "resources": ["portail/index.html"], "matches": ["https://myhordes.eu/*", "https://myhordes.de/*", "https://myhordes.fr/*", "https://myhord.es/*", "http://myhordes.localhost/*"] }],
-  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' blob: data:; frame-src 'none'" }
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' blob: data: https://flojul.github.io; frame-src 'none'" }
 }

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Portail 3D : mises à jour</title><link rel="icon" href="../icones/32.png"><link rel="stylesheet" href="maj.css"></head>
+<body><main>
+<header><img src="../icones/128.png" alt="" width="64" height="64"><div><h1>Mises à jour du Portail 3D</h1><p id="version"></p></div></header>
+<p id="mot" role="status"></p>
+<progress id="barre" max="1" value="0" hidden></progress>
+<p><button id="faire" type="button" hidden></button></p>
+<section id="aide" hidden><h2>Quel dossier choisir ?</h2><p>Celui que vous avez donné à Chrome en installant l’extension : il s’appelle en général <b>portail-3d-myhordes</b> et contient <b>manifest.json</b>.</p><p>Vous ne savez plus où il est ? <button id="ou" type="button" class="lien">Ouvrir la fiche de l’extension</button> : son emplacement est écrit à côté de « Source ».</p></section>
+<section><h2>Ce que ça fait</h2><p>L’extension demande à GitHub, toutes les trois heures au plus, s’il existe une nouvelle version, puis remplace ses propres fichiers dans ce dossier, et rien d’autre. Rien de votre partie n’est envoyé.</p><p>Vous préférez le faire à la main ? <a id="main" target="_blank" rel="noopener">Page des versions</a>.</p></section>
+</main><script type="module" src="maj.js"></script></body></html>

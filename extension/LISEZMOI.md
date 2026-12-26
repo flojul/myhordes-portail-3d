@@ -18,7 +18,7 @@
 
 **Décors à nous :** les feuilles du tableau du forum, sur la place, sont un décor : le portail ne lit pas le forum, qui s'ouvre d'un clic. L'apparence des citoyens (visage, habits, coiffe) est tirée de leur numéro dans la ville : elle ne change pas de la partie et ne dit rien d'eux. Quelques clins d'œil aux autres jeux de Motion Twin sont cachés dans la ville et le ciel ; ils n'ont aucun effet sur votre partie.
 
-**Ce que ça ne fait pas :** le portail ne clique jamais un bouton d'action à votre place (il suit seulement les liens de navigation du lieu que vous ouvrez), ne décide rien, et n'envoie aucune donnée ailleurs qu'au jeu. Le forum et les messages privés s'affichent, mais le portail ne lit pas leur contenu.
+**Ce que ça ne fait pas :** le portail ne clique jamais un bouton d'action à votre place (il suit seulement les liens de navigation du lieu que vous ouvrez), ne décide rien, et n'envoie aucune donnée de votre partie ailleurs qu'au jeu. Le forum et les messages privés s'affichent, mais le portail ne lit pas leur contenu.
 
 ## Le bouton n'apparaît pas ?
 Il ne se montre que sur les pages de la ville, sur les cases de l'Outre-Monde et dans les bâtiments que l'on explore. Il est absent si votre citoyen est mort ou sans ville, ou si la gazette du matin n'est pas encore lue. Rechargez aussi la page du jeu après l'installation.
@@ -33,7 +33,13 @@ Il ne se montre que sur les pages de la ville, sur les cases de l'Outre-Monde et
 3. Cliquez « Charger l'extension non empaquetée » et choisissez le dossier `portail-3d-myhordes`, celui qui contient `manifest.json`.
 4. Rechargez la page du jeu : le bouton « Jouer en 3D » (script non officiel) apparaît dans la marge de gauche.
 
-**Mettre à jour une copie installée à la main :** elle ne se met pas à jour seule. Sous Windows, téléchargez [`mettre-a-jour.cmd`](https://github.com/flojul/myhordes-portail-3d/releases/latest/download/mettre-a-jour.cmd), posez-le à côté du dossier `portail-3d-myhordes` et double-cliquez dessus à chaque mise à jour, puis cliquez ↻ et rechargez la page du jeu. Il télécharge la dernière version sur GitHub et vérifie son empreinte. Windows peut afficher un avertissement, car le fichier n'est pas signé. Sinon, à la main : remplacez le dossier par celui de la nouvelle version, au même endroit, cliquez ↻ sur la carte de l'extension, puis rechargez la page du jeu.
+5. Un onglet « Mises à jour du Portail 3D » s'est ouvert : cliquez « Choisir le dossier de l'extension », prenez le même dossier et acceptez. L'onglet revient : cliquez « Activer les mises à jour » et choisissez **« Autoriser à chaque visite »**.
+
+**Mises à jour d'une copie installée à la main :** après l'étape 5, elles se font toutes seules au démarrage du navigateur ou à l'ouverture du jeu. Si le portail est ouvert à ce moment-là, rien n'est coupé : un avis « Nouvelle version » apparaît en bas à droite, avec un bouton pour l'installer. Pour cela, l'extension demande à GitHub, toutes les trois heures au plus, s'il existe une nouvelle version, vérifie l'empreinte des fichiers changés et ne remplace que les siens, dans son dossier. Rien de votre partie n'est envoyé. Une version qui demanderait plus d'accès ne s'installe jamais seule.
+
+Vous avez sauté l'étape 5 ? Fiche de l'extension dans `chrome://extensions` → « Détails » → « Options de l'extension ». Sans elle, l'avis en jeu vous y mènera. Brave peut bloquer le choix du dossier : prenez alors la version du magasin, ou remplacez le dossier à la main, cliquez ↻ sur la carte de l'extension et rechargez la page du jeu.
+
+**Version 0.6.4 ou plus ancienne, installée à la main :** remplacez le dossier une dernière fois à la main, au même endroit, puis cliquez ↻ et passez à l'étape 5 par « Options de l'extension ».
 
 **Un bug ?** Le lien « Signaler un bug », en bas à gauche du portail, ouvre un [ticket sur GitHub](https://github.com/flojul/myhordes-portail-3d/issues/new?template=bug.yml) dans un nouvel onglet. Rien n'y est joint. Le ticket est public : n'y mettez ni pseudo, ni message du jeu.
 

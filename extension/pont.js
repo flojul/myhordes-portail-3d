@@ -1,7 +1,7 @@
 // Sur la page du jeu : un bouton qui pose la ville 3D derrière la page, et un pont entre les deux.
 // Le panneau du portail n'est pas une copie : c'est la vraie page du jeu, avec ses boutons, déplacée par-dessus la ville par une feuille de style.
 // Le pont suit les liens du jeu quand le joueur ouvre un lieu, et lit ce que la page affiche. Il ne clique jamais un bouton d'action,
-// n'envoie rien ailleurs qu'au jeu, et ne lit ni ne cherche le jeton de protection du jeu (X-Toaster).
+// n'envoie rien de la partie ailleurs qu'au jeu, et ne lit ni ne cherche le jeton de protection du jeu (X-Toaster).
 (() => {
   const LIRE = [['POST', /^\/jx\/town\/(dashboard|citizens|bank|door|house\/dash|watchtower)$/], ['GET', /^\/rest\/v1\/game\/(town\/core\/building\/list|data\/(items|buildings)\?ids=[\d,]+|inventory\/\d+)$/]];
   const BARRE = { forum: '#gma li.forum', gazette: '#gma li.town-news', ame: '#gma li.soul', aide: '#gma li.help' }, LIEU = /^town\/(dashboard|house\/dash|well|bank|citizens|constructions|door|workshop|watchtower|dump|nightwatch|catapult|trap|upgrades|visit\/\d+)$|^beyond\/desert$/, DEHORS = /^beyond\/desert(\/|$)/;
@@ -36,6 +36,7 @@
   const charge = () => [...document.querySelectorAll('#content :is(hordes-inventory, hordes-passive-inventory, hordes-escort-inventory)')].filter(sacEnCours).length > 0 || [...document.querySelectorAll('#content hordes-log .log-content')].some((e) => e.style.opacity) || [...document.querySelectorAll('#content hordes-log')].some((e) => !e.childElementCount) || [...document.querySelectorAll('#content hordes-map')].some((e) => !e.querySelector('.zone'));
   // La nouvelle page est vue dès que le jeu la pose (rien ne tourne en attendant), 8 s au plus
   const suit = (a) => new Promise((f) => { const av = page(), fin = (r) => { o.disconnect(); clearTimeout(t); f(r); }, voit = () => { if (page() && page() !== av) fin(true); }, o = new MutationObserver(voit), t = setTimeout(() => fin(false), 8000); o.observe(document.body, { childList: true, subtree: true }); a.click(); });
+  const maj = globalThis.portail3dMaj(brouillon);      // avis.js
   // Copiée dans un document inerte : les composants du jeu n'y prennent pas vie
   const copie = () => { const c = document.implementation.createHTMLDocument('').importNode(document.body, true); c.querySelectorAll('script, style, iframe, .portail3d-defenses').forEach((e) => e.remove()); if (DEHORS.test(ici())) c.querySelectorAll('#beyond_log_content, #content :is(textarea, input[type="text"], [contenteditable])').forEach((e) => e.remove()); /* discussions de la zone : affichées, jamais lues */ else if (!/^town\/(?!house\/(?!dash))/.test(ici())) c.querySelectorAll('#content > :not(#gma)').forEach((e) => e.remove()); /* forum, messages, âme : affichés, jamais lus */ return c.outerHTML; };
   // Même lieu déjà affiché : on ne le redemande que s'il date (le jeu, lui, le relit à chaque clic)
@@ -69,6 +70,7 @@
   // Page rechargée alors que la 3D était ouverte : elle se rouvre d'elle-même. Retenu pour cet onglet seulement, oublié avec « Affichage classique »
   const CLE = 'portail3d-ouvert', garde = (v) => { try { if (v) sessionStorage.setItem(CLE, '1'); else sessionStorage.removeItem(CLE); } catch {} }; let reprise = false, revient = false; try { reprise = !!sessionStorage.getItem(CLE); } catch {}
   function ouvre() {
+    if (!maj.vivant()) return;      // l'extension vient d'être mise à jour : avis.js propose de recharger la page
     if (explore.ICI()) explore.tiens();
     if (!document.getElementById('portail3d-style')) { const s = document.createElement('style'); s.id = 'portail3d-style'; s.textContent = STYLE; document.head.append(s); }
     if (!cadre) { cadre = document.createElement('iframe'); cadre.id = 'portail3d-cadre'; cadre.title = 'Portail 3D, script non officiel'; cadre.src = MAISON + '/portail/index.html'; cadre.allow = 'fullscreen'; cadre.style.cssText = 'all:initial;position:fixed;inset:0;width:100%;height:100%;border:0;z-index:0;background:#1b120a;color-scheme:normal'; H.append(cadre); }
@@ -89,7 +91,7 @@
   addEventListener('keydown', (e) => { if (ouvert && e.key === 'Escape' && !document.querySelector('dialog[open], #modal-backdrop.active')) dit({ quoi: 'echap' }); });
 
   // Le bouton d'ouverture : une pancarte, dans son propre arbre pour que ni le style du jeu ni le nôtre ne débordent. Il dit toujours que c'est un script non officiel
-  const b = document.createElement('div'); b.id = 'portail3d-bouton'; b.style.cssText = 'all:initial;z-index:9000;display:none'; b.addEventListener('click', (e) => { if (e.isTrusted) ouvre(); }); H.append(b);
+  const b = document.createElement('div'); b.id = 'portail3d-bouton'; b.style.cssText = 'all:initial;z-index:9000;display:none'; b.addEventListener('click', (e) => { if (!e.isTrusted) return; if (maj.vivant()) return ouvre(); if (brouillon()) return maj.recharge(); garde(true); location.reload(); /* extension mise à jour depuis : la page se recharge et la 3D s'ouvre */ }); H.append(b);
   { const o = b.attachShadow({ mode: 'open' }), st = document.createElement('style'), k = document.createElement('button'), im = document.createElement('i'), t = document.createElement('b'), n = document.createElement('small');
     st.textContent = `button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; width: 132px; padding: 5px 5px 7px; font: 700 13px/1.25 Nunito, Verdana, sans-serif; text-align: center; color: #f0d79e; cursor: pointer; background: linear-gradient(#7e4d2a, #5c3219); border: 1px solid #1f0f07; border-radius: 4px; box-shadow: inset 0 0 0 1px #a8703f, 0 3px 9px rgba(0, 0, 0, .55); transition: transform .15s, filter .15s; }
       button:hover { transform: translateY(-2px); filter: brightness(1.12); } button:focus-visible { outline: 2px solid #ffdc00; outline-offset: 2px; } button:active { transform: none; }

@@ -13,7 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run build
+      - run: npm run extension   # la démo (site/), puis l'extension, dont les copies installées à la main prennent leurs mises à jour ici
+      - run: node outils/maj.mjs
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: p
