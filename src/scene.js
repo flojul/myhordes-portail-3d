@@ -754,7 +754,7 @@ async function unParUn(a, b) {
   scene.traverse((q) => { if (q.material && q.geometry) for (const m of [q.material].flat()) L.set([m.uuid, q.type, !!q.instanceColor, !!q.skeleton, q.receiveShadow, Object.keys(q.geometry.attributes)].join(), q); });
   for (const q of L.values()) {
     i++; rendu.setRenderTarget(composeur.readBuffer); rendu.compile(q, cam, scene); rendu.setRenderTarget(null); for (; n < rendu.info.programs.length; n++) rendu.info.programs[n].getUniforms();
-    if (performance.now() - t > 50) { await window.attente.etape(a + (b - a) * i / L.size, 'Votre carte graphique prépare la ville, cela peut prendre une minute'); t = performance.now(); }
+    if (performance.now() - t > 50) { await window.attente.etape(a + (b - a) * i / L.size, 'Votre carte graphique prépare la ville, cela peut prendre une minute (c’est plus court dans Chrome ou Edge)'); t = performance.now(); }
   }
   gl.getError();
 }

@@ -38,12 +38,12 @@ export const finale = new ShaderPass({
     void main(){ vec3 c=texture2D(tDiffuse,u).rgb; ${POSE} float l=dot(c,vec3(.3,.59,.11));
     c=mix(vec3(l),c,.96); c=mix(c,c*c*(3.-2.*c),.3); c*=mix(vec3(1.05,.945,.99),vec3(1.03,1.,.95),smoothstep(0.,.55,l));
     vec2 q=u-.5; c*=1.-dot(q,q)*.55; c+=(fract(sin(dot(u+t,vec2(12.9898,78.233)))*43758.5)-.5)*.02; gl_FragColor=vec4(c,1.); }` });
-export const passe = new RenderPass(scene, cam); composeur.addPass(passe); const sortie = new OutputPass(); composeur.addPass(eclat); composeur.addPass(sortie); composeur.addPass(finale);
+export const passe = new RenderPass(scene, cam); composeur.addPass(passe); composeur.addPass(eclat); composeur.addPass(new OutputPass()); composeur.addPass(finale);
 // Ombrage de contact, à la demande
 const contact = new Ombrage(passe); contact.enabled = false; composeur.insertPass(contact, 1); composeur.eclat = eclat; finale.uniforms.ao.value = contact.demi.texture; finale.uniforms.pas.value = contact.pas;
 let ombre = false; export function ombrage(v) { ombre = v; passes(); }
-// Le mode léger garde la même cible d'image et coupe les effets : dessiner droit à l'écran demanderait d'autres programmes, donc de préparer la ville une deuxième fois
-export function passes() { const p = !etat.leger; eclat.enabled = finale.enabled = sortie.needsSwap = p; contact.enabled = p && ombre; finale.uniforms.contact.value = contact.enabled ? .9 : 0; }
+// Le mode léger garde la même cible d'image et coupe l'éclat et l'ombrage (la passe finale reste : elle coûte peu, et sans elle l'image est laiteuse) : dessiner droit à l'écran demanderait d'autres programmes, donc de préparer la ville une deuxième fois
+export function passes() { const p = !etat.leger; eclat.enabled = p; contact.enabled = p && ombre; finale.uniforms.contact.value = contact.enabled ? .9 : 0; }
 export function taille() {
   const l = innerWidth, h = innerHeight, r = etat.leger ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.6);
   cam.aspect = l / h; cam.fov = l < h ? 60 : 42; cam.updateProjectionMatrix(); rendu.setPixelRatio(r); rendu.setSize(l, h, false); composeur.setPixelRatio(r); composeur.setSize(l, h);
