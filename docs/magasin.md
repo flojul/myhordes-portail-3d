@@ -12,7 +12,7 @@ Publiée le 2026-12-26 : <https://chromewebstore.google.com/detail/portail-3d-po
 5. Envoyer pour examen. Une fois acceptée, donner le lien de la fiche aux joueurs. Ceux qui avaient installé le ZIP à la main doivent retirer cette copie, sinon le portail serait là deux fois.
 
 ## Envoi automatique depuis GitHub
-`.github/workflows/magasin.yml` envoie chaque version publiée sur GitHub au magasin et demande l'examen. Sans les réglages ci-dessous, il n'envoie rien.
+`.github/workflows/magasin.yml` envoie chaque version publiée sur GitHub au magasin et demande l'examen. Le magasin refuse les envois pendant un examen : toutes les six heures, la dernière version est proposée à nouveau si elle n'y est pas encore. Sans les réglages ci-dessous, il n'envoie rien.
 
 Réglé le 2026-12-27. Pour le refaire, avec le même compte Google que le magasin :
 

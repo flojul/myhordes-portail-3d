@@ -1,8 +1,10 @@
 name: Envoyer au Chrome Web Store
 # À chaque version publiée sur GitHub : le même paquet part au magasin, puis en examen chez Google.
+# Le magasin refuse tout envoi pendant un examen : toutes les six heures, la dernière version est proposée à nouveau si elle n'y est pas encore.
 # Sans les réglages CWS_EDITEUR (variable) et CWS_CLE (secret), rien n'est envoyé. Voir docs/magasin.md
 on:
   release: { types: [published] }
+  schedule: [{ cron: '23 */6 * * *' }]
   workflow_dispatch:
     inputs:
       version: { description: 'Version à envoyer, par exemple v0.6.4', required: true }
@@ -14,7 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      VERSION: ${{ github.event.release.tag_name || inputs.version }}
       ESSAI: ${{ inputs.essai && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -22,8 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - name: Préparer le paquet du magasin
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ github.event.release.tag_name || inputs.version }}' }
         run: |
+          [ -n "$VERSION" ] || VERSION=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           [[ "$VERSION" =~ ^v[0-9]+(\.[0-9]+){1,3}$ ]] || { echo "::error::Version inattendue"; exit 1; }
           sudo apt-get install -y -q libarchive-tools > /dev/null
           mkdir -p recu && gh release download "$VERSION" -R "$GITHUB_REPOSITORY" -p "portail-3d-myhordes-${VERSION#v}.zip" -D recu

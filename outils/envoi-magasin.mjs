@@ -13,7 +13,12 @@ async function jeton() {
 const acces = await jeton(), objet = `publishers/${encodeURIComponent(CWS_EDITEUR)}/items/${EXTENSION}`;
 async function appel(quoi, url, o = {}) { const r = await fetch(API + url, { ...o, headers: { Authorization: 'Bearer ' + acces, ...o.headers } }), t = await r.text(); let d = {}; try { d = JSON.parse(t); } catch { /* réponse vide */ } if (!r.ok) stop(`${quoi} (${r.status}) : ${d.error?.message || t.slice(0, 300)}`); return d; }
 const etat = () => appel('Lecture de l’état', `/v2/${objet}:fetchStatus`);
-console.log('État avant :', JSON.stringify(await etat())); if (ESSAI) { console.log('::notice::Accès au magasin vérifié, rien n’a été envoyé.'); process.exit(0); }
+const avant = await etat(), dite = (s) => s?.distributionChannels?.[0]?.crxVersion || '', publiee = dite(avant.publishedItemRevisionStatus), soumise = avant.submittedItemRevisionStatus, version = process.argv[2]?.match(/-(\d+(?:\.\d+)+)-magasin\.zip$/)?.[1], fini = (m) => { console.log('::notice::' + m); process.exit(0); };
+console.log(`État avant : publiée ${publiee || 'aucune'} ; soumise ${soumise ? dite(soumise) + ' ' + soumise.state : 'aucune'}`); if (ESSAI) { console.log('::notice::Accès au magasin vérifié, rien n’a été envoyé.'); process.exit(0); }
+if (!version) stop('Version illisible dans le nom du paquet.'); const pasPlusRecente = (a, b) => b && a.localeCompare(b, 'en', { numeric: true }) <= 0;
+if (pasPlusRecente(version, publiee)) fini(`La version ${version} est déjà au magasin.`);
+if (soumise?.state === 'PENDING_REVIEW') fini(`La version ${dite(soumise)} est en examen : ${version === dite(soumise) ? 'rien à envoyer' : version + ' partira ensuite toute seule'}.`);
+if (version === dite(soumise)) fini(`La version ${version} a déjà été soumise (${soumise.state}) : voir le tableau de bord du magasin.`);
 let u = (await appel('Envoi du paquet', `/upload/v2/${objet}:upload`, { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: readFileSync(process.argv[2]) })).uploadState || '';
 for (let i = 0; /PROGRESS/.test(u) && i < 60; i++) { await new Promise((f) => setTimeout(f, 5000)); u = (await etat()).lastAsyncUploadState || ''; }
 if (!/SUCCE/.test(u)) stop('Le paquet n’a pas été accepté : ' + (u || 'état inconnu'));
