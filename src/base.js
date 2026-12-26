@@ -38,7 +38,7 @@ export const finale = new ShaderPass({
     void main(){ vec3 c=texture2D(tDiffuse,u).rgb; ${POSE} float l=dot(c,vec3(.3,.59,.11));
     c=mix(vec3(l),c,.96); c=mix(c,c*c*(3.-2.*c),.3); c*=mix(vec3(1.05,.945,.99),vec3(1.03,1.,.95),smoothstep(0.,.55,l));
     vec2 q=u-.5; c*=1.-dot(q,q)*.55; c+=(fract(sin(dot(u+t,vec2(12.9898,78.233)))*43758.5)-.5)*.02; gl_FragColor=vec4(c,1.); }` });
-export const passe = new RenderPass(scene, cam); composeur.addPass(passe); composeur.addPass(eclat); composeur.addPass(new OutputPass()); composeur.addPass(finale);
+finale.horloge = { value: 0 }; export const passe = new RenderPass(scene, cam); composeur.addPass(passe); composeur.addPass(eclat); composeur.addPass(new OutputPass()); composeur.addPass(finale);
 // Ombrage de contact, à la demande
 const contact = new Ombrage(passe); contact.enabled = false; composeur.insertPass(contact, 1); composeur.eclat = eclat; finale.uniforms.ao.value = contact.demi.texture; finale.uniforms.pas.value = contact.pas;
 let ombre = false; export function ombrage(v) { ombre = v; passes(); }
@@ -66,7 +66,7 @@ export function heure() {
   scene.fog.color.copy(u.bas.value); scene.fog.density = .0042 + soir * .0014;
   soleil.color.copy(u.halo.value); soleil.intensity = 4.2 * (1 - soir * .12) * (1 - nuit) + .95 * nuit;
   appoint.color.copy(u.haut.value).lerp(D.set('#fff'), .25); appoint.intensity = .5; astres.material.opacity = nuit * .9;
-  jour.feux = Math.max(lisse(17.4, 20, h), 1 - lisse(5.6, 7.4, h)); if (mats.lueur) mats.lueur.emissiveIntensity = .5 + jour.feux * 3;
+  jour.feux = Math.max(lisse(17.4, 20, h), 1 - lisse(5.6, 7.4, h)); if (mats.lueur) { mats.lueur.emissiveIntensity = .5 + jour.feux * 3; mats.braise.emissiveIntensity = 1.5 + jour.feux * .7; }
   rendu.toneMappingExposure = .92 + nuit * .38; eclat.strength = .1 + nuit * .32; scene.environmentIntensity = .75 - nuit * .12;
   if (Math.abs(envH - h) > .12) { envH = h; const e = pmrem.fromScene(cielSeul, .02, .1, 500); scene.environment = e.texture; env?.dispose(); env = e; }
   const m = Math.floor(h * 60 + .01) % 1440; $('#heure-txt').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')} h ${String(m % 60).padStart(2, '0')}`;
@@ -119,6 +119,8 @@ export async function matieres() {
   mats.noir = new THREE.MeshStandardMaterial({ color: '#0a0806', roughness: 1 });
   // la couleur d'instance allume ou éteint chaque maison
   mats.lueur = new THREE.MeshStandardMaterial({ color: '#3a2a18', emissive: '#ffa347', roughness: .3 });
+  mats.braise = new THREE.MeshStandardMaterial({ color: '#120806', emissive: '#ff5a14', roughness: .95 });      // charbons : croûte noire, fentes rouges, jamais blancs
+  mats.braise.onBeforeCompile = (s) => { s.uniforms.tB = finale.horloge; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vB; uniform float tB; ${BRUIT3}`).replace('#include <emissivemap_fragment>', 'float bz=b3(vB*17.)*.65+b3(vB*41.)*.35, bp=.8+.2*sin(tB*1.7+b3(vB*5.)*9.); totalEmissiveRadiance*=smoothstep(.36,.7,bz)*bp*mix(vec3(1.,.35,.2),vec3(1.),smoothstep(.55,.8,bz));'); };
   mats.lueur.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance*=vColor.rgb;\n#endif'); };
 }
 // Terre et sable tassé des modèles : les textures du sol, plaquées à l'échelle du monde sur les trois axes (aucune UV à prévoir), et un grain fin qui accroche la lumière.

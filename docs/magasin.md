@@ -2,6 +2,8 @@
 
 Chrome met alors l'extension à jour tout seul, chez tous ceux qui l'ont installée depuis le magasin.
 
+Publiée le 2026-12-26 : <https://chromewebstore.google.com/detail/portail-3d-pour-myhordes/jlpillfhnojpfhkibjddapbfebmflgbk>
+
 ## Une seule fois
 1. Créer un compte développeur sur <https://chrome.google.com/webstore/devconsole> : la validation en deux étapes du compte Google est obligatoire, et l'inscription coûte 5 $, une fois.
 2. « Nouvel élément », puis envoyer `magasin/portail-3d-myhordes-….zip` (fabriqué par `npm run -s extension && node outils/magasin.mjs`).
