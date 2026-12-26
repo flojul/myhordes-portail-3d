@@ -24,7 +24,7 @@ export async function chargeObjets() {
   M1.color.setScalar(1.35); for (const t of [M1.map, M1.normalMap, M1.roughnessMap, M1.emissiveMap]) { t.anisotropy = 4; rendu.initTexture(t); await souffle(); }
   const n = new THREE.BatchedMesh(LOT_MAX, L.reduce((s, [, g]) => s + g.attributes.position.count, 0), L.reduce((s, [, g]) => s + g.index.count, 0), M1); n.castShadow = n.receiveShadow = true; n.frustumCulled = false;
   for (let i = 0; i < L.length; i++) { const [k, g, , { pas, base }] = L[i], q = P[base]; P[k] = q ? { ...q, plus: n.addGeometry(g), ...taille(g.boundingBox.union(q.b)) } : { g: n.addGeometry(g), b: g.boundingBox, ...taille(g.boundingBox), pas }; if (ARMES[k]) tenus.set(k, { L: base ? [L.find((x) => x[0] === base)[1], g] : [g], m: M1 }); if (i % 50 === 49) await souffle(); }
-  n.setColorAt(n.addInstance(0), NEUF); n.deleteInstance(0); scene.add(n); rendu.setRenderTarget(etat.leger ? null : composeur.readBuffer); const prete = rendu.compileAsync(n, cam, scene); rendu.setRenderTarget(null); await prete; lot = n;
+  n.setColorAt(n.addInstance(0), NEUF); n.deleteInstance(0); scene.add(n); rendu.setRenderTarget(composeur.readBuffer); const prete = rendu.compileAsync(n, cam, scene); rendu.setRenderTarget(null); await prete; lot = n;
 }
 
 /* Un groupe d'objets affichés ensemble : on le vide d'un coup avant de le refaire */
