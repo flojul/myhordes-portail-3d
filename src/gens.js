@@ -58,21 +58,21 @@ const HABIT_F = ' uniform sampler2D zonesT; uniform vec3 moy; varying vec4 vHa,v
 function matiere(os, map, normalMap, z, oeil, zones, moy) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(.9, .9), roughness: .82, alphaTest: .42, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
-    s.uniforms.osT = os; if (!z) { s.uniforms.zonesT = { value: zones }; s.uniforms.moy = { value: new THREE.Vector3(...moy.map((v) => Math.max(v, .012))) }; }
+    s.uniforms.osT = os; if (z) s.uniforms.oeilY = { value: oeil || 1.6 }; else { s.uniforms.zonesT = { value: zones }; s.uniforms.moy = { value: new THREE.Vector3(...moy.map((v) => Math.max(v, .012))) }; }
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DEFORME(z)}\nattribute vec4 ${z ? 'aTeinte,' : 'aHabit,'}acc; varying vec4 vTe,vAcc; varying vec3 vR; ${z ? '' : HABIT_V}`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nosse(); objectNormal=vec3(dot(r0.xyz,normal),dot(r1.xyz,normal),dot(r2.xyz,normal));')
       .replace('#include <begin_vertex>', 'vec4 pp=vec4(position,1.); vec3 transformed=vec3(dot(r0,pp),dot(r1,pp),dot(r2,pp)); vTe=aTeinte; vAcc=acc; vR=position;' + (z ? '' : ' vHa=couleur(aHabit.x); vBa=couleur(aHabit.y); vCh=couleur(aHabit.z); vTo=couleur(aHabit.w);'));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vTe,vAcc; varying vec3 vR; ${BRUIT}${z ? '' : HABIT_F}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vTe,vAcc; varying vec3 vR; ${BRUIT}${z ? ' uniform float oeilY;' : HABIT_F}`)
       .replace('#include <map_fragment>', `if(vAcc.a>.5) diffuseColor=vec4(vAcc.rgb*${z ? '' : '(vAcc.a<.9?vTo.rgb:vec3(1.))*'}(.72+.36*bq(vR*38.)+.2*bq(vR*vec3(140.,30.,140.))),1.);
         else { vec4 t=texture2D(map,vMapUv); float meche=step(.5714,vMapUv.x)*step(vMapUv.y,.25), tissu=smoothstep(.7,.95,t.a)*(1.-meche); vec3 g=vR+vTe.a*7.; float n1=fb(g*7.),n2=fb(g*vec3(46.,22.,46.)),n3=fb(g*2.6);
           ${z ? 't.rgb*=mix(vec3(1.),vTe.rgb,tissu*.8);' : 'vec3 zo=texture2D(zonesT,vMapUv).rgb; t.rgb=teint(t.rgb,vHa,moy.x,zo.r*.94); t.rgb=teint(t.rgb,vBa,moy.y,zo.g*.94); t.rgb=teint(t.rgb,vCh,moy.z,zo.b*.86);'} float l=dot(t.rgb,vec3(.3,.55,.15));
-          ${z ? `float yx=vR.y-(${(oeil || 1.6).toFixed(4)}), creux=exp(-(pow((abs(vR.x)-.033)/.026,2.)+pow(yx/.021,2.)))*step(0.,vR.z)*(1.-tissu); vec3 mort=mix(vec3(.74,.8,.6),vec3(.6,.56,.52),n3);
+          ${z ? `float yx=vR.y-oeilY, creux=exp(-(pow((abs(vR.x)-.033)/.026,2.)+pow(yx/.021,2.)))*step(0.,vR.z)*(1.-tissu); vec3 mort=mix(vec3(.74,.8,.6),vec3(.6,.56,.52),n3);
           t.rgb=mix(t.rgb,l*mort,mix(.82,.3,tissu)); t.rgb*=mix(.72,.6,tissu)*(1.-.75*creux); t.rgb*=mix(1.,.55+.8*n2,.6);
           float bouche=exp(-(vR.x*vR.x/.0035+pow((yx+.085)/.075,2.)))*step(0.,vR.z), sang=smoothstep(.54,.66,n1*.72+n2*.28+.34*bouche+.08*smoothstep(.9,1.4,vR.y)-.05+.09*vTe.a), troue=smoothstep(.6,.625,fb(g*vec3(9.,5.,9.)+3.))*tissu; t.rgb=mix(t.rgb,mort*vec3(.3,.26,.2)*(.5+n2),troue*.92); t.rgb=mix(t.rgb,vec3(.075,.014,.009)*(.55+n2),sang*.9*(1.-meche)); t.rgb*=mix(1.,.62+.5*n3,tissu); t.rgb*=mix(1.,.45,meche);` : ''}
           float bas=smoothstep(.75,.0,vR.y), sale=clamp(smoothstep(.38,.75,n1)*.28+bas*(.35+.5*n2)+smoothstep(.45,.7,n3)*.16,0.,1.); vec3 terre=vec3(.21,.15,.095); t.rgb=mix(t.rgb,mix(t.rgb*vec3(.78,.68,.56),terre,.3+.45*bas),sale*mix(.45,.95,tissu)*(1.-meche)); t.rgb*=mix(1.,.8+.4*n2,tissu*.5);
           diffuseColor*=t; if(meche<.5) diffuseColor.a=1.; }`)
       .replace('#include <normal_fragment_maps>', `if(vAcc.a<.5){\n#include <normal_fragment_maps>\n${z ? '' : 'if(dot(normal,normalize(vViewPosition))<-.12) normal=-normal;'} }`);
-  }; m.customProgramCacheKey = () => 'corps' + z + (z ? oeil : ''); return m;
+  }; m.customProgramCacheKey = () => 'corps' + z; /* la hauteur des yeux est un réglage : les zombies partagent un seul programme */ return m;
 }
 function profondeur(os, map, z) {
   const m = new THREE.MeshDepthMaterial({ map, alphaTest: .42, side: THREE.DoubleSide });
