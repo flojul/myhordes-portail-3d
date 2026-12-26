@@ -9,6 +9,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { bruit, dunes, lisse, ciel, etoiles } from './monde.js'; import { jet, flot } from './eauvive.js'; import { ombreTissu } from './tissus.js';
+// Aucune torche ne porte d'ombre : une vraie boucle suffit. three.js recopie sinon tout le calcul pour chacune, dans chaque programme
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/#pragma unroll_loop_start(\s+for \( int i = 0; i < NUM_POINT_LIGHTS; i \+\+ \) \{[\s\S]*?\n\t\})\s+#pragma unroll_loop_end/, (_, b) => b.replace(/#if defined\( USE_SHADOWMAP \)[\s\S]*?#endif/, ''));
 export const sang = { value: 0 };                     // sang séché sur la face extérieure du rempart : monte avec les jours
 import * as T from './textures.js';
 
@@ -207,12 +209,12 @@ export async function terrain() {
   const g = new THREE.PlaneGeometry(2, 2, 440, 440).rotateX(-Math.PI / 2), p = g.attributes.position, m = new Float32Array(p.count), uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const s = (v) => Math.sign(v) * Math.abs(v) ** 2.5 * 940, x = s(p.getX(i)), z = s(p.getZ(i)); p.setXYZ(i, x, sol(x, z), z); m[i] = boue(x, z); uv.setXY(i, x / 5, z / 5); }
   g.setAttribute('boue', new THREE.BufferAttribute(m, 1)); g.computeVertexNormals();
-  const trou = { value: new THREE.Vector3(0, 0, -1) }, trouM = { value: new THREE.Vector3(0, 0, -1) }; const fait = (perce, trou) => { const mat = new THREE.MeshStandardMaterial({ map: sd, normalMap: sn, roughness: .96, normalScale: new THREE.Vector2(1.1, 1.1) });
+  const trou = { value: new THREE.Vector3(0, 0, -1) }, trouM = { value: new THREE.Vector3(0, 0, -1) }; const plein = { value: new THREE.Vector3(0, 0, -1) }, sansFosse = { value: new THREE.Vector4(1, 0, 1, 0) }; /* un sol sans trou est un sol percé nulle part : tous partagent un seul programme */ const fait = (perce, trou) => { const mat = new THREE.MeshStandardMaterial({ map: sd, normalMap: sn, roughness: .96, normalScale: new THREE.Vector2(1.1, 1.1) });
   mat.onBeforeCompile = (s) => {
-    s.uniforms.bd = { value: bd }; s.uniforms.bn = { value: bn }; s.uniforms.trou = trou; s.uniforms.carteB = { value: carteB };
+    s.uniforms.bd = { value: bd }; s.uniforms.bn = { value: bn }; s.uniforms.trou = perce ? trou : plein; s.uniforms.fosseA = fosse.a; s.uniforms.fosseB = perce ? fosse.b : sansFosse; s.uniforms.carteB = { value: carteB };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float boue; varying float vB; varying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=boue; vP=position.xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D bd,bn; uniform sampler2D carteB; uniform vec3 trou; varying float vB; varying vec2 vP; float kB; vec3 nS,nB;
+      uniform sampler2D bd,bn; uniform sampler2D carteB; uniform vec3 trou; uniform vec4 fosseA,fosseB; varying float vB; varying vec2 vP; float kB; vec3 nS,nB;
       vec2 hh2(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453); }
       float hh(vec2 p){ return hh2(p).x; }
       float br(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec4 k=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+vec2(1,1),vec2(127.1,311.7))))*43758.5453); return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y); }
@@ -223,14 +225,13 @@ export async function terrain() {
         w=pow(w,vec3(5.)); vec2 dx=dFdx(uv),dy=dFdy(uv); col=vec3(0.); vec2 nn=vec2(0.); vec2 vs[3]; vs[0]=v1; vs[1]=v2; vs[2]=v3; float som=0.;
         for(int i=0;i<3;i++){ vec2 h=hh2(vs[i]); float a=(h.x-.5)*6.28; mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a)); vec2 u=r*uv+h*7.3; vec3 k=textureGrad(c,u,r*dx,r*dy).rgb; float p=w[i]*(.25+dot(k,vec3(.6))); col+=k*p; nn+=transpose(r)*(textureGrad(n,u,r*dx,r*dy).xy*2.-1.)*p; som+=p; }
         col/=som; nn/=som; nor=vec3(nn,sqrt(max(.05,1.-dot(nn,nn)))); }`)
-      .replace('#include <map_fragment>', `${perce ? 'if(max(abs(vP.x-trou.x),abs(vP.y-trou.y))<trou.z) discard;' : ''} vec3 s1,b1; hexa(map,normalMap,vMapUv,.62,s1,nS); hexa(bd,bn,vMapUv*1.2,.55,b1,nB);
+      .replace('#include <map_fragment>', `{ vec2 d=vP-fosseA.xy, l=vec2(d.x*fosseA.w-d.y*fosseA.z,d.x*fosseA.z+d.y*fosseA.w); if(l.x>fosseB.x&&l.x<fosseB.y&&l.y>fosseB.z&&l.y<fosseB.w) discard; } if(max(abs(vP.x-trou.x),abs(vP.y-trou.y))<trou.z) discard; vec3 s1,b1; hexa(map,normalMap,vMapUv,.62,s1,nS); hexa(bd,bn,vMapUv*1.2,.55,b1,nB);
         float bv=vB; { float dv=max(abs(vP.x),abs(vP.y)), kv=1.-smoothstep(44.,47.,dv); if(kv>0.) bv=mix(vB,texture2D(carteB,vP/96.+.5).r,kv); } float g1=br(vP*.045), g2=br(vP*.17+9.), n=br(vP*.55)*.5+br(vP*1.9)*.3+br(vP*6.)*.2; kB=smoothstep(.36,.64,bv*.95+(n-.5)*.95+(dot(b1,vec3(.33))-.35)*.5);
         vec3 sa=s1*mix(vec3(1.15,.84,.63),vec3(.95,.73,.6),smoothstep(.3,.7,g1))*(.78+.44*g2), bo=b1*mix(vec3(1.02,.92,.84),vec3(.78,.7,.66),smoothstep(.35,.7,g2)); diffuseColor.rgb*=mix(sa,bo,kB)*(.86+.28*br(vP*.09+3.));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=roughness-kB*.14*smoothstep(.55,.8,br(vP*.3+21.));')
       .replace('#include <normal_fragment_maps>', `vec3 mapN=normalize(mix(nS,nB,kB)); mapN.xy*=normalScale; normal=normalize(tbn*mapN);`); plus.sol?.(s);
-    if (perce) { s.uniforms.fosseA = fosse.a; s.uniforms.fosseB = fosse.b; s.fragmentShader = s.fragmentShader.replace('uniform vec3 trou;', 'uniform vec3 trou; uniform vec4 fosseA,fosseB;').replace('if(max(abs(vP.x-trou.x)', '{ vec2 d=vP-fosseA.xy, l=vec2(d.x*fosseA.w-d.y*fosseA.z,d.x*fosseA.z+d.y*fosseA.w); if(l.x>fosseB.x&&l.x<fosseB.y&&l.y>fosseB.z&&l.y<fosseB.w) discard; } if(max(abs(vP.x-trou.x)'); }
   };
-  mat.customProgramCacheKey = () => 'sol' + perce; return mat; };
+  mat.customProgramCacheKey = () => 'sol'; return mat; };
   const t = new THREE.Mesh(g, fait(true, trouM)); t.receiveShadow = true; t.frustumCulled = false; scene.add(t);
   { // au-delà : une couronne qui reprend exactement les points du bord et s'étire jusqu'à se fondre dans la brume
     const N = 440, au = (k) => { const c = Math.floor(k / N) % 4, i = k % N, id = c === 0 ? i : c === 1 ? N + i * (N + 1) : c === 2 ? N * (N + 1) + N - i : (N - i) * (N + 1); return [p.getX(id), p.getZ(id)]; }, m2 = 4 * N, K = 22, P2 = [], U2 = [], I2 = [];
