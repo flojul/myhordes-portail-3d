@@ -27,7 +27,7 @@ const PORTES = { 1: [-B, -M, 0], 2: [0, -M, 0], 3: [B, -M, 0], 4: [-M, 0, pi / 2
 
 /* ---------- Matières : photos de carrelage, de faïence, de papier peint… salies, mouillées et avalées par le noir ---------- */
 const vu = { value: new THREE.Vector4(0, 0, 3.6, 6.2) }, org = { value: new THREE.Vector3(X0, 0, Z0) }, tempsU = { value: 0 }; let MT = null;      // vu : centre et rayons de ce que l'on distingue
-const BRUIT = `float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float b3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
+const BRUIT = `float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float b3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); vec3 a=fract(i*.3183099+.1)*17.,b=fract((i+1.)*.3183099+.1)*17.; vec4 X=vec4(a.x,b.x,a.x,b.x),Y=vec4(a.y,a.y,b.y,b.y),P=X*Y,S=X+Y,A=fract(P*a.z*(S+a.z)),B=fract(P*b.z*(S+b.z)),M=mix(vec4(A.xz,B.xz),vec4(A.yw,B.yw),f.x); vec2 N=mix(M.xz,M.yw,f.y); return mix(N.x,N.y,f.z); }`;
 function vieillit(m, { proj = 0, crasse = 1, mouille = 0, v0 = 0 } = {}) {       // proj : mètres par image, plaquée sur les murs et les sols sans couture
   m.onBeforeCompile = (s) => {
     s.uniforms.vu = vu; s.uniforms.org = org;

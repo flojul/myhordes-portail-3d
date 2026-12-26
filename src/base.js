@@ -163,7 +163,7 @@ const SANG = `float taches(vec3 p,vec3 n){ float v=length(p.xz); if(v<41.||v>66.
   float zone=b3(p*.33+4.), k=b3(p*1.5)*.6+b3(p*4.3)*.3+b3(p*13.)*.1, coul=b3(vec3(p.x*5.5,p.y*.45,p.z*5.5))*.7+b3(vec3(p.x*13.,p.y*.9,p.z*13.))*.3, bas=1.-smoothstep(.6,4.2,p.y), s=1.02-sang*(.3+.22*zone+.16*bas);
   return clamp(max(smoothstep(s-.3,s-.22,k*.75+zone*.2),smoothstep(s-.24,s-.15,coul*.72+zone*.2)*bas),0.,1.)*.9; }`;
 const BRUIT3 = `float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-  float b3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
+  float b3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); vec3 a=fract(i*.3183099+.1)*17.,b=fract((i+1.)*.3183099+.1)*17.; vec4 X=vec4(a.x,b.x,a.x,b.x),Y=vec4(a.y,a.y,b.y,b.y),P=X*Y,S=X+Y,A=fract(P*a.z*(S+a.z)),B=fract(P*b.z*(S+b.z)),M=mix(vec4(A.xz,B.xz),vec4(A.yw,B.yw),f.x); vec2 N=mix(M.xz,M.yw,f.y); return mix(N.x,N.y,f.z); }`;
 
 /* ---------- Sol ---------- */
 export const PLACE = 11.2;                            // la ville est petite et son rempart ne bouge jamais
@@ -215,7 +215,7 @@ export async function terrain() {
       uniform sampler2D bd,bn; uniform sampler2D carteB; uniform vec3 trou; varying float vB; varying vec2 vP; float kB; vec3 nS,nB;
       vec2 hh2(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453); }
       float hh(vec2 p){ return hh2(p).x; }
-      float br(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
+      float br(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec4 k=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+vec2(1,1),vec2(127.1,311.7))))*43758.5453); return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y); }
       // Pavage hexagonal : chaque dalle prend un morceau tourné et décalé au hasard, fondu avec ses voisines
       void hexa(sampler2D c, sampler2D n, vec2 uv, float ech, out vec3 col, out vec3 nor){
         vec2 q=mat2(1.,0.,-.57735027,1.15470054)*uv*ech, b=floor(q), f=fract(q); float t=1.-f.x-f.y; vec3 w; vec2 v1,v2,v3;

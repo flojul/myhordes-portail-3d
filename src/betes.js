@@ -33,7 +33,7 @@ const uniformes = (E) => ({ bCou: { value: new THREE.Vector2(...E.cou) }, bTete:
 const MATIERE = `
   varying vec3 vO,vI; varying vec2 vP; varying float vB; uniform float bGenre;
   float bh(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-  float bb(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z); }
+  float bb(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); vec3 a=fract(i*.3183099+.1)*17.,b=fract((i+1.)*.3183099+.1)*17.; vec4 X=vec4(a.x,b.x,a.x,b.x),Y=vec4(a.y,a.y,b.y,b.y),P=X*Y,S=X+Y,A=fract(P*a.z*(S+a.z)),B=fract(P*b.z*(S+b.z)),M=mix(vec4(A.xz,B.xz),vec4(A.yw,B.yw),f.x); vec2 N=mix(M.xz,M.yw,f.y); return mix(N.x,N.y,f.z); }
   float bRelief,bBoue,bPres;
   void robe(inout vec3 c){ vec3 q=vO,g=q+vI.y*7.; bPres=1.-smoothstep(.0018,.0075,length(fwidth(q))); bRelief=0.; bBoue=0.; float mat=1.-step(.3,vB);
     if(bGenre<.5){ float a=bb(g*6.),b=bb(g*34.),s=bb(vec3(q.x*170.,q.y*170.,q.z*48.)); c*=.72+.56*a; c*=1.+(b-.5)*.34*bPres; c*=1.+(s-.5)*.26*bPres;

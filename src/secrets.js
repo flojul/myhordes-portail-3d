@@ -14,7 +14,7 @@ const pi = Math.PI, h = (a, b) => a + Math.random() * (b - a), borne = (v, a, b)
 const GRAIN = `
   varying vec3 vO; varying float vB; uniform vec4 sG; uniform float sEcaille,sFroid; float sH=0.;
   float bh(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-  float bb(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z); }
+  float bb(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); vec3 a=fract(i*.3183099+.1)*17.,b=fract((i+1.)*.3183099+.1)*17.; vec4 X=vec4(a.x,b.x,a.x,b.x),Y=vec4(a.y,a.y,b.y,b.y),P=X*Y,S=X+Y,A=fract(P*a.z*(S+a.z)),B=fract(P*b.z*(S+b.z)),M=mix(vec4(A.xz,B.xz),vec4(A.yw,B.yw),f.x); vec2 N=mix(M.xz,M.yw,f.y); return mix(N.x,N.y,f.z); }
   void grain(inout vec3 c){ vec3 q=vO*sG.x; float p=1.-smoothstep(.25,.9,length(fwidth(q))),a=bb(q),b=bb(q*.23+7.),m=1.-step(.55,vB);
     if(sEcaille>0.){ vec3 u=q; u.x+=.5*mod(floor(u.z),2.); vec3 f=fract(u)-.5; float e=max(abs(f.x),max(abs(f.y),abs(f.z))); a=mix(a,(1.-smoothstep(.28,.5,e))*(.7+.3*bh(floor(u))),sEcaille); }
     c*=1.+((a-.5)*sG.y*p+(b-.5)*sG.y*.8)*m; c=mix(c,vec3(.20,.52,.95)*(.75+.5*a),sFroid*(.55+.35*b)); sH=a*sG.z*p*m; }
