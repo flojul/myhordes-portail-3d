@@ -24,6 +24,8 @@ Augmenter `version` dans `extension/manifest.json`, refaire le ZIP, « Package �
 >
 > Script non officiel, fait par un fan. Il ne joue pas à votre place : aucune action n'est faite ni décidée automatiquement. Il n'envoie rien ailleurs qu'au jeu : ni serveur, ni compte, ni publicité, ni mesure d'audience. « Affichage classique » vous ramène au jeu à tout moment.
 >
+> À vos risques : vous utilisez ce portail à vos propres risques. Ses auteurs et contributeurs ne pourront pas être tenus responsables d’une sanction (avertissement, suspension, bannissement), de la perte d’un citoyen, de PA ou d’objets, ni de toute autre conséquence de son utilisation, dans les limites permises par la loi.
+>
 > Il faut un compte MyHordes et un citoyen en ville. Conçu pour ordinateur.
 >
 > Gratuit, sans usage commercial, code ouvert (AGPL-3.0) : https://github.com/flojul/myhordes-portail-3d. Images et textes du jeu : MyHordes, d'après Hordes de Motion Twin, CC BY-NC-SA 4.0. Ni fait ni approuvé par l'équipe de MyHordes ou par Motion Twin.

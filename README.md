@@ -16,6 +16,10 @@ Une ville [MyHordes](https://myhordes.eu) à visiter en 3D dans le navigateur, a
 
 L'extension pose la ville en 3D derrière les vraies pages du jeu, sur Chrome, Edge ou Brave. Elle est encore à l'essai. **[Télécharger la dernière version](https://github.com/flojul/myhordes-portail-3d/releases/latest)**, puis suivre l'[installation en quatre étapes](extension/LISEZMOI.md#installer-chrome-edge-brave-sur-ordinateur). Avant de l'installer, lisez [ce qu'elle lit, ce qu'elle fait et ce qu'elle ne fait pas](extension/LISEZMOI.md).
 
+## Responsabilité
+
+**Vous utilisez ce portail à vos propres risques. Ses auteurs et contributeurs ne pourront pas être tenus responsables d’une sanction (avertissement, suspension, bannissement), de la perte d’un citoyen, de PA ou d’objets, ni de toute autre conséquence de son utilisation, dans les limites permises par la loi.** Le portail est écrit pour respecter les règles des scripts de MyHordes, mais il n’est pas validé par l’équipe du jeu, qui reste seule à décider. En cas de doute, n’utilisez pas l’extension.
+
 ## Ce qu'on peut faire
 
 - Tourner autour de la ville, cliquer une maison, le puits ou la banque pour ouvrir sa page, un bâtiment pour lire sa fiche.

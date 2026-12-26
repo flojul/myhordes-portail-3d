@@ -1,5 +1,7 @@
 # Portail 3D pour MyHordes, extension (script non officiel)
 
+**À vos risques :** vous utilisez ce portail à vos propres risques. Ses auteurs et contributeurs ne pourront pas être tenus responsables d’une sanction (avertissement, suspension, bannissement), de la perte d’un citoyen, de PA ou d’objets, ni de toute autre conséquence de son utilisation, dans les limites permises par la loi. Le portail est écrit pour respecter les règles des scripts de MyHordes, mais il n’est pas validé par l’équipe du jeu, qui reste seule à décider. En cas de doute, n’utilisez pas l’extension.
+
 **Ce que ça fait :** sur votre ville MyHordes et sur les cases de l'Outre-Monde, un bouton « Jouer en 3D » (script non officiel) apparaît dans la marge de gauche (tout en bas de la page sur un petit écran). Il ouvre la ville en 3D derrière la page du jeu : quand vous cliquez un lieu, le panneau qui s'affiche est la vraie page du jeu, avec ses vrais boutons. Dehors, la 3D montre la case que la page du jeu affiche : zombies, corps, bâtiment, citoyens présents, fouille en cours, cachette. « Affichage classique », en bas à gauche du portail, vous ramène au jeu à tout moment.
 
 **Le bandeau du haut** est celui du jeu, seulement déplacé : pages, points, états, sac, horloge, annuaire et sortie sont les vrais, avec leurs bulles. Le portail y ajoute la défense de la ville et l'attaque estimée, et le bouton à trois barres du jeu ouvre et ferme le menu de la ville.
