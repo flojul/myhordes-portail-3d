@@ -33,7 +33,7 @@ Il ne se montre que sur les pages de la ville, sur les cases de l'Outre-Monde et
 3. Cliquez « Charger l'extension non empaquetée » et choisissez le dossier `portail-3d-myhordes`, celui qui contient `manifest.json`.
 4. Rechargez la page du jeu : le bouton « Jouer en 3D » (script non officiel) apparaît dans la marge de gauche.
 
-**Mettre à jour une copie installée à la main :** elle ne se met pas à jour seule. Remplacez le dossier par celui de la nouvelle version, au même endroit, cliquez ↻ sur la carte de l'extension, puis rechargez la page du jeu.
+**Mettre à jour une copie installée à la main :** elle ne se met pas à jour seule. Sous Windows, téléchargez [`mettre-a-jour.cmd`](https://github.com/flojul/myhordes-portail-3d/releases/latest/download/mettre-a-jour.cmd), posez-le à côté du dossier `portail-3d-myhordes` et double-cliquez dessus à chaque mise à jour, puis cliquez ↻ et rechargez la page du jeu. Il télécharge la dernière version sur GitHub et vérifie son empreinte. Windows peut afficher un avertissement, car le fichier n'est pas signé. Sinon, à la main : remplacez le dossier par celui de la nouvelle version, au même endroit, cliquez ↻ sur la carte de l'extension, puis rechargez la page du jeu.
 
 **Un bug ?** Le lien « Signaler un bug », en bas à gauche du portail, ouvre un [ticket sur GitHub](https://github.com/flojul/myhordes-portail-3d/issues/new?template=bug.yml) dans un nouvel onglet. Rien n'y est joint. Le ticket est public : n'y mettez ni pseudo, ni message du jeu.
 

@@ -1,0 +1,36 @@
+name: Envoyer au Chrome Web Store
+# À chaque version publiée sur GitHub : le même paquet part au magasin, puis en examen chez Google.
+# Sans les réglages CWS_EDITEUR (variable) et CWS_CLE (secret), rien n'est envoyé. Voir docs/magasin.md
+on:
+  release: { types: [published] }
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Version à envoyer, par exemple v0.6.4', required: true }
+      essai: { description: 'Vérifier l’accès seulement, sans rien envoyer', type: boolean, default: true }
+permissions: { contents: read }
+concurrency: { group: magasin, cancel-in-progress: false }
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ github.event.release.tag_name || inputs.version }}
+      ESSAI: ${{ inputs.essai && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Préparer le paquet du magasin
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+(\.[0-9]+){1,3}$ ]] || { echo "::error::Version inattendue"; exit 1; }
+          sudo apt-get install -y -q libarchive-tools > /dev/null
+          mkdir -p recu && gh release download "$VERSION" -R "$GITHUB_REPOSITORY" -p "portail-3d-myhordes-${VERSION#v}.zip" -D recu
+          bsdtar -xf recu/*.zip -C recu && mv recu/portail-3d-myhordes extension-essai
+          node outils/magasin.mjs
+      - name: Envoyer et demander l'examen
+        env:
+          CWS_CLE: ${{ secrets.CWS_CLE }}
+          CWS_EDITEUR: ${{ vars.CWS_EDITEUR }}
+        run: node outils/envoi-magasin.mjs "magasin/portail-3d-myhordes-${VERSION#v}-magasin.zip"

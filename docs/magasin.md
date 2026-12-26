@@ -11,7 +11,20 @@ Publiée le 2026-12-26 : <https://chromewebstore.google.com/detail/portail-3d-po
 4. « Distribution » : visibilité **Non répertoriée**, gratuit, toutes les régions.
 5. Envoyer pour examen. Une fois acceptée, donner le lien de la fiche aux joueurs. Ceux qui avaient installé le ZIP à la main doivent retirer cette copie, sinon le portail serait là deux fois.
 
-## À chaque version
+## Envoi automatique depuis GitHub
+`.github/workflows/magasin.yml` envoie chaque version publiée sur GitHub au magasin et demande l'examen. Sans les réglages ci-dessous, il n'envoie rien.
+
+1. Sur <https://console.cloud.google.com> : créer un projet, puis chercher « Chrome Web Store API » et l'activer.
+2. « IAM et administration » → « Comptes de service » → créer un compte, sans lui donner de rôle. Copier son adresse (`…@….iam.gserviceaccount.com`).
+3. Dans ce compte de service : « Clés » → « Ajouter une clé » → « JSON ». Un fichier est téléchargé : c'est un **secret**, à ne montrer à personne.
+4. Tableau de bord du magasin → « Compte » (Account) : ajouter l'adresse du compte de service. Un seul est permis par éditeur.
+5. Tableau de bord du magasin → « Éditeur » → « Paramètres » (Publisher → Settings) : copier l'identifiant d'éditeur.
+6. GitHub → Settings → Secrets and variables → Actions : secret `CWS_CLE` (tout le contenu du fichier JSON) et, dans l'onglet Variables, `CWS_EDITEUR` (l'identifiant d'éditeur). Effacer ensuite le fichier JSON.
+7. GitHub → Actions → « Envoyer au Chrome Web Store » → « Run workflow », case « Vérifier l'accès seulement » cochée : l'accès est essayé, rien n'est envoyé.
+
+Clé perdue ou montrée par erreur : la supprimer dans Google Cloud (« Clés »), en créer une autre et remplacer le secret.
+
+## À chaque version, à la main
 Augmenter `version` dans `extension/manifest.json`, refaire le ZIP, « Package » → « Importer un nouveau package », puis envoyer. Chrome l'installe chez les joueurs dans les heures qui suivent l'acceptation.
 
 ## Fiche
