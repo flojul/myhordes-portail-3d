@@ -72,7 +72,7 @@ function allumeYeux() {
         { float gr=aTeinte.a; vY=smoothstep(.6,.9,instanceMatrix[1].y)*${CLIN}; }
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nY; varying float vY;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if(nY*vY>.01&&vAcc.a<.5&&vR.z>0.){ vec2 q=vec2(abs(vR.x)-${ECART},vR.y-${oeilY(c).toFixed(4)}); float r=dot(q,q); totalEmissiveRadiance+=${BRAISE}*nY*vY*(1.5*exp(-r/.00004)+.16*exp(-r/.0004)); }`); }; }
+      if(nY*vY>.01&&vAcc.a<.5&&vR.z>0.){ vec2 q=vec2(abs(vR.x)-${ECART},vR.y-oeilY); float r=dot(q,q); totalEmissiveRadiance+=${BRAISE}*nY*vY*(1.5*exp(-r/.00004)+.16*exp(-r/.0004)); }`); }; }
 }
 
 /* ---------- La horde : des silhouettes prises sur les vrais zombies, de plus en plus nombreuses jusqu'à minuit ---------- */

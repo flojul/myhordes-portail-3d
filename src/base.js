@@ -87,16 +87,16 @@ export async function matieres() {
   await Promise.all(Object.entries(P).map(async ([k, [f, n, metal = 0]]) => {
     const [map, normalMap, roughnessMap] = await Promise.all([charge(T[k + '_d'], true), charge(T[k + '_n']), charge(T[k + '_r'])]);
     mats[k] = new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, roughnessMap, metalness: metal, side: ['toile', 'tole', 'rouille', 'peint'].includes(k) ? THREE.DoubleSide : THREE.FrontSide });
-    mats[k].color.setScalar(f); if (k === 'beton') mats[k].color.setRGB(1.72, 1.52, 1.34); mats[k].normalScale.setScalar(n); const usure = { tole: .35, rouille: 1, peint: .8 }[k]; if (usure) mats[k].defines.USURE = usure.toFixed(2); else if (k === 'beton') mats[k].defines.GRAIN = '1';
+    mats[k].color.setScalar(f); if (k === 'beton') mats[k].color.setRGB(1.72, 1.52, 1.34); mats[k].normalScale.setScalar(n); const usure = { tole: .35, rouille: 1, peint: .8 }[k]; if (usure) mats[k].defines.USURE = 'usure'; /* un réglage, pas une constante : un seul programme pour tous les métaux, bien plus court à préparer dans Firefox */ else if (k === 'beton') mats[k].defines.GRAIN = '1';
     // grandes taches d'usure à l'échelle du monde : deux murs voisins ne se ressemblent plus
-    mats[k].onBeforeCompile = (s) => { s.uniforms.sang = sang;
+    mats[k].onBeforeCompile = (s) => { s.uniforms.sang = sang; s.uniforms.usure = { value: usure || 0 };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vM,vO;').replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 q=vec4(transformed,1.); float e=length(modelMatrix[0].xyz);
         #ifdef USE_INSTANCING
           q=instanceMatrix*q; e*=length(instanceMatrix[0].xyz);
         #endif
         vM=(modelMatrix*q).xyz; vO=position*e; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vM,vO; uniform float sang; float usH=0.,usR=0.; ${BRUIT3} ${SANG}`).replace('#include <map_fragment>', `#include <map_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vM,vO; uniform float sang,usure; float usH=0.,usR=0.; ${BRUIT3} ${SANG}`).replace('#include <map_fragment>', `#include <map_fragment>
         { float n=b3(vM*.8)*.6+b3(vM*2.7)*.4; diffuseColor.rgb*=.78+.44*n; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.82),smoothstep(.45,.75,b3(vM*.37+7.))*.6); diffuseColor.rgb=clamp(diffuseColor.rgb,0.,4.); if(sang>0.){ float g=taches(vM,normalize(cross(dFdx(vM),dFdy(vM)))); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.055,.008,.006),vec3(.2,.014,.01),b3(vM*5.)),g); } }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 nG=nonPerturbedNormal; if(!(dot(nG,nG)>.2)) nG=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fl=smoothstep(.06,.4,length(fwidth(vNormalMapUv))); normal=mix(normal,nG,fl); if(!(dot(normal,normal)>.05)) normal=nG; normal=normalize(normal);
