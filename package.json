@@ -1,6 +1,6 @@
 {
   "name": "myhordes-portail-3d",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "Démo non officielle : MyHordes en 3D dans le navigateur",
   "license": "AGPL-3.0-or-later",
