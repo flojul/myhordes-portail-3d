@@ -125,7 +125,7 @@ async function chargeTout() {
 /* ---------- Dehors : la case, telle que la page du jeu l'affiche. Aucune requête : tout est déjà à l'écran ---------- */
 // Dehors, le jeu ne donne plus la ville. On garde donc, dans ce navigateur seulement, la dernière vue : maisons, chantiers, banque.
 const SANS_ETAT = { campe: false, creuse: false, attend: false, mene: false, terreur: false, ivre: false, blesse: 0 }, videChantiers = () => { CH.forEach((k) => { k.fait = 0; k.connu = false; k.niv = 0; k.reco = 0; k.votes = 0; }); REEL.inconnus = []; };
-let ville = null; const noteVille = (d) => { ville = villeAffichee(d) || ville; return ville; };
+let ville = null; export const numeroVille = () => ville?.id || 0; const noteVille = (d) => { ville = villeAffichee(d) || ville; return ville; };
 const retiensVille = () => { if (!REEL.extension || !ville || !derniers.length) return; garde.ville = { id: ville.id, nom: REEL.nom, jour: J.jour, t: Date.now(), gens: derniers.map(({ coffre, ...c }) => c), chantiers: listeCh.map(({ p, l, c, a, v }) => ({ p, l, c, a, v })), banque: [...banque], T: { defense: T.defense, porte: T.porte, eau: T.eau } }; retiens(); };
 async function chargeDehors(d) {
   noteVille(d); const g = garde.ville?.id === ville?.id ? garde.ville : null, date = new Date(); J.heure = date.getHours() + date.getMinutes() / 60; carte.clear(); banque.length = 0; T.attaque = [0, 0]; T.estimations = 0; REEL.portes = true;

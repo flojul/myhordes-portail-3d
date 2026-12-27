@@ -8,7 +8,11 @@
 
 **Ce que ça lit :** votre tableau de bord, les citoyens, les chantiers, la banque, votre maison, votre sac, la porte, la carte et les registres, seulement quand vous ouvrez le portail ou un lieu. Pour donner aux personnages la bonne apparence, il lit aussi, une fois par semaine au plus, le pronom choisi dans vos réglages (cette case seulement, rien d'autre de la page), et retient l'icône homme ou femme des bulles de profil que le jeu affiche quand vous cliquez un joueur. Après une action, il relit ce qui a changé pour mettre la ville 3D à jour. Quand vous agressez un citoyen, il reconnaît le message que le jeu affiche (rien, blessé, effondré) pour jouer la scène, sans le garder. Si un texte est en cours d'écriture dans le jeu, le portail ne change pas de page.
 
-**Pour avancer dehors,** les quatre flèches de la carte du jeu sont posées autour de votre personnage, dans la 3D, avec l'aspect des boutons du jeu (un liseré orange ou rouge reprend leurs couleurs de danger, un liseré vert l'itinéraire suivi). La carte du jeu passe à gauche de l'écran. Ce sont les vraies : un clic dessus dépense 1 PA et vous déplace, comme sur la page classique. Le portail ne les clique jamais à votre place.
+**Pour avancer dehors,** quatre flèches de bois sont posées sur le sable autour de votre personnage, avec leur nom, le prix (1 PA) et les zombies que la carte annonce (« ? » : rien de connu aujourd'hui). Les couleurs de danger et l'itinéraire restent sur les flèches de la carte. Les vraies flèches du jeu sont posées dessus, transparentes ; quand la souris va sur la carte, à gauche de l'écran, elles y reprennent leur place habituelle. Un clic dépense 1 PA et vous déplace, comme sur la page classique. Le portail ne les clique jamais à votre place.
+
+**Le numéro de version** est écrit en bas à gauche de la 3D et sur la pancarte « Jouer en 3D ».
+
+**Fata Morgana (option, version GitHub).** « Affichage » → « Notes des joueurs sur les cases » montre ce que les joueurs de cette carte partagée ont noté dans votre ville. Rien n'est demandé tout seul : la lecture part quand vous appuyez sur « Lire les notes » ou « Actualiser ». Le site reçoit le numéro de la ville et votre adresse IP, rien d'autre. Pour écrire une note, un lien ouvre leur carte.
 
 **Dehors :** le portail ne demande rien de plus au jeu. Il relève ce que la page de la case affiche déjà (position, zombies, bâtiment, objets au sol, sac, citoyens présents, chances de survie), jamais les discussions de la zone. Quand vous attaquez un zombie, il note aussi l'image du bouton que vous venez de cliquer, pour montrer le geste de la bonne arme. Le jeu ne donnant plus la ville quand on est dehors, la dernière vue de celle-ci (citoyens, chantiers, banque) est gardée dans votre navigateur, et nulle part ailleurs. Votre jauge de Goule, si vous en avez une, est affichée comme dans le jeu, à vous seul, et n'est jamais gardée.
 
@@ -18,7 +22,7 @@
 
 **Décors à nous :** les feuilles du tableau du forum, sur la place, sont un décor : le portail ne lit pas le forum, qui s'ouvre d'un clic. L'apparence des citoyens (visage, habits, coiffe) est tirée de leur numéro dans la ville : elle ne change pas de la partie et ne dit rien d'eux. Quelques clins d'œil aux autres jeux de Motion Twin sont cachés dans la ville et le ciel ; ils n'ont aucun effet sur votre partie.
 
-**Ce que ça ne fait pas :** le portail ne clique jamais un bouton d'action à votre place (il suit seulement les liens de navigation du lieu que vous ouvrez), ne décide rien, et n'envoie aucune donnée de votre partie ailleurs qu'au jeu. Le forum et les messages privés s'affichent, mais le portail ne lit pas leur contenu.
+**Ce que ça ne fait pas :** le portail ne clique jamais un bouton d'action à votre place (il suit seulement les liens de navigation du lieu que vous ouvrez), ne décide rien, et n'envoie aucune donnée de votre partie ailleurs qu'au jeu (sauf le numéro de la ville, si vous demandez les notes de Fata Morgana). Le forum et les messages privés s'affichent, mais le portail ne lit pas leur contenu.
 
 ## Le bouton n'apparaît pas ?
 Il ne se montre que sur les pages de la ville, sur les cases de l'Outre-Monde et dans les bâtiments que l'on explore. Il est absent si votre citoyen est mort ou sans ville, ou si la gazette du matin n'est pas encore lue. Rechargez aussi la page du jeu après l'installation.

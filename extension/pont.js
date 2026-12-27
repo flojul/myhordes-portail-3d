@@ -1,14 +1,14 @@
 // Sur la page du jeu : un bouton qui pose la ville 3D derrière la page, et un pont entre les deux.
 // Le panneau du portail n'est pas une copie : c'est la vraie page du jeu, avec ses boutons, déplacée par-dessus la ville par une feuille de style.
 // Le pont suit les liens du jeu quand le joueur ouvre un lieu, et lit ce que la page affiche. Il ne clique jamais un bouton d'action,
-// n'envoie rien de la partie ailleurs qu'au jeu, et ne lit ni ne cherche le jeton de protection du jeu (X-Toaster).
+// n'envoie rien de la partie ailleurs qu'au jeu (sauf le numéro de la ville à Fata Morgana, si le joueur le demande : src/fata.js), et ne lit ni ne cherche le jeton de protection du jeu (X-Toaster).
 (() => {
   const LIRE = [['POST', /^\/jx\/town\/(dashboard|citizens|bank|door|house\/dash|watchtower)$/], ['GET', /^\/rest\/v1\/game\/(town\/core\/building\/list|data\/(items|buildings)\?ids=[\d,]+|inventory\/\d+)$/]];
   const BARRE = { forum: '#gma li.forum', gazette: '#gma li.town-news', ame: '#gma li.soul', aide: '#gma li.help' }, LIEU = /^town\/(dashboard|house\/dash|well|bank|citizens|constructions|door|workshop|watchtower|dump|nightwatch|catapult|trap|upgrades|visit\/\d+)$|^beyond\/desert$/, DEHORS = /^beyond\/desert(\/|$)/;
   const MAISON = chrome.runtime.getURL('').replace(/\/$/, ''), attends = (ms) => new Promise((f) => setTimeout(f, ms)), H = document.documentElement;
   let cadre = null, pret = false, file = Promise.resolve(), tour = 0;
   // Rien n'est envoyé tant que le cadre n'est pas chargé (« pret ») : il demande lui-même l'état du jeu en s'ouvrant
-  const dit = (m) => pret && cadre?.contentWindow?.postMessage({ portail3d: 1, ...m }, MAISON), explore = globalThis.portail3dExploration(dit), bandeau = bandeauPortail3d(dit, () => cadre?.focus()), fleches = globalThis.portail3dFleches();      // exploration.js, bandeau.js, fleches.js
+  const dit = (m) => pret && cadre?.contentWindow?.postMessage({ portail3d: 1, ...m }, MAISON), explore = globalThis.portail3dExploration(dit), bandeau = bandeauPortail3d(dit, () => cadre?.focus()), fleches = globalThis.portail3dFleches(dit);      // exploration.js, bandeau.js, fleches.js
   globalThis.portail3dAgression?.((m) => { if (ouvert) dit(m); }, () => location.pathname.replace(/^\/jx\//, ''));      // agression.js
 
   // Une lecture tient 20 s au plus ; si le serveur trébuche (erreur passagère, réseau coupé un instant), elle est refaite deux fois au plus, en laissant souffler le jeu
@@ -99,7 +99,7 @@
       i { display: block; width: 100%; height: 92px; margin-bottom: 6px; background: url("/*TOUR*/") center 0 / cover; border: 1px solid #1f0f07; box-sizing: border-box; border-radius: 2px; } b { display: block; font-variant: small-caps; font-size: 15px; letter-spacing: .02em; color: #fff; text-shadow: 0 1px 2px #000; } small { display: block; font-size: 10px; font-weight: 400; color: #f0d79e; }
       :host(.etroit) button { width: 30px; padding: 3px 3px 8px; } :host(.etroit) i { height: 24px; } :host(.etroit) :is(b, small) { writing-mode: vertical-rl; white-space: nowrap; line-height: 22px; } :host(.etroit) small { margin-top: 6px; }
       :host(.bas) button { flex-flow: row wrap; justify-content: center; gap: 0 9px; width: 100%; border-radius: 0; } :host(.bas) i { width: 34px; height: 34px; margin: 0; } @media (prefers-reduced-motion: reduce) { button { transition: none; } }`;
-    k.type = 'button'; k.title = 'Voir la ville en 3D derrière la page du jeu. Rien n’est joué à votre place.'; t.textContent = 'Jouer en 3D'; n.textContent = 'script non officiel'; k.append(im, t, n); o.append(st, k); }
+    k.type = 'button'; k.title = 'Voir la ville en 3D derrière la page du jeu. Rien n’est joué à votre place.'; t.textContent = 'Jouer en 3D'; n.textContent = 'script non officiel, v' + chrome.runtime.getManifest().version; k.append(im, t, n); o.append(st, k); }
   // Il reste dans la marge pour ne rien cacher du jeu : pancarte si elle est large, debout si elle est étroite, au bout de la page s'il n'y en a pas
   const range = () => { const m = (H.clientWidth - 950) / 2, s = b.style, bas = m < 36; b.className = bas ? 'bas' : m < 150 ? 'etroit' : ''; s.position = bas ? 'static' : 'fixed'; s.left = bas ? '' : m < 150 ? '3px' : '8px'; s.bottom = bas ? '' : '10px'; s.width = bas ? '100%' : ''; };
   // Le jeu change de page sans recharger : le bouton n'est montré qu'en ville, sur une case du désert et dans un bâtiment. Revenu à la page du jeu pendant une exploration, on retrouve la 3D en sortant, ou par le bouton.
