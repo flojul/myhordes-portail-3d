@@ -72,7 +72,15 @@ const occupe = new Set(), hasard = alea(7), veilleurs = () => citoyens.filter((c
 const gesteDe = (c) => { const g = METIERS[c.metier].geste; return g[c.id % g.length]; };
 const centre = (x, y) => [x * CASE, -y * CASE];
 for (const [x, y, , m] of M.BATS) { const e = { r_hopital: [12.5, 9.5], r_hotel: [9.5, 5.5], r_bunker: [7, 5] }[m]; if (e) { const [X, Z] = centre(x, y); aplanir(X, Z - 13, ...e); } }
-function placeDehors(c) { const [x, y] = c.dehors; if (!x && !y) return [...ecarte((c.id % 7 - 3) * 1.3, R + 5 + c.id % 3 * 1.4), c.id * 2.4]; /* aux portes : devant la Grande Porte */ const [X, Z] = centre(x, y), a = c.id * 2.4, r = 2.3 + Math.sqrt(c.id) * .55, px = X + 2 + Math.sin(a) * r, pz = Z + 9 + Math.cos(a) * r; return [...ecarte(px, pz), a]; }      // autour du joueur, sans marcher sur l'abri
+// Dehors, chacun garde sa place sur la case, en ronds autour du joueur : plus de deux mètres entre voisins, de quoi creuser sans se marcher dessus
+const RONDS = [[2.6, 7], [4.9, 13], [7.2, 20]];
+function placeDehors(c) {
+  const [x, y] = c.dehors; if (!x && !y) return [...ecarte((c.id % 7 - 3) * 1.3, R + 5 + (c.id % 3 + 3 * Math.floor(c.id / 21)) * 1.4), c.id * 2.4]; /* aux portes : devant la Grande Porte */
+  const k = x + ',' + y, la = citoyens.filter((q) => q !== c && q !== moi() && q.vivant && q.coin?.k === k && q.dehors && q.dehors[0] === x && q.dehors[1] === y).map((q) => q.coin); if (c.coin?.k === k && !la.some((q) => q.i === c.coin.i)) return c.coin.p;
+  const [X, Z] = centre(x, y); let mieux = null;
+  for (const [r, n] of RONDS) for (let j = 0; j < n; j++) { const a = ((c.id * 3 + j) % n + r) / n * 2 * pi, px = X + 2 + Math.sin(a) * r, pz = Z + 9 + Math.cos(a) * r, [ex, ez] = ecarte(px, pz), i2 = (c.id * 3 + j) % n + r * 100, d = Math.min(9, Math.hypot(ex - X - 2, ez - Z - 9), ...la.map((q) => Math.hypot(ex - q.p[0], ez - q.p[1]))), q = { k, i: i2, p: [ex, ez, a] }; if (d > 2) { c.coin = q; return q.p; } if (!mieux || d > mieux.d) mieux = { ...q, d }; }
+  c.coin = mieux; return mieux.p;      // un abri ou un bâtiment prend la place : le coin le plus dégagé
+}
 function vivre(dt, t) {
   const nuit = jour.nuit > .45, V3 = nuit ? veilleurs() : [], m0 = moi();
   for (const c of citoyens) {

@@ -49,7 +49,7 @@ const plat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/
 const parNom = (L) => new Map(Object.entries(L).flatMap(([n, T]) => [n, ...T].map((x) => [plat(x), n]))), BATIMENTS = parNom(NOMS.batiments), CHANTIERS = parNom(NOMS.chantiers), enFrancais = (n) => BATIMENTS.get(plat(n)) || n;
 
 /* ---------- Correspondances : numéros du jeu -> nos clés (lues une fois par version du jeu, puis gardées) ---------- */
-const parIcone = new Map(Object.entries(O).map(([k, d]) => [d.i, k])), icone = (u) => decodeURIComponent(u).match(/\/(?:item\/item_|building\/|ruin\/|status\/|roles\/|professions\/|home\/)([^/]+?)(?:\.[0-9a-f]{8})?\.\w+$/)?.[1] || '';
+const parIcone = new Map(Object.entries(O).map(([k, d]) => [d.i, k])), icone = (u) => decodeURIComponent(u).match(/\/(?:item\/item_|building\/|ruin\/|icons\/|status\/|roles\/|professions\/|home\/)([^/]+?)(?:\.[0-9a-f]{8})?\.\w+$/)?.[1] || '';
 const cleObjet = (i, n, url) => { let k = parIcone.get(i); if (!k) { k = i + '_#00'; O[k] = { n: n || i, i, c: 'Misc', l: 0, d: 0 }; parIcone.set(i, k); } if (url && !G['o_' + i]) G['o_' + i] = image(url); return k.replace('_#00', ''); };
 async function noms(genre, ids) {
   const C = (garde[genre] ||= {}), M0 = [...new Set(ids)].filter((i) => !C[i]); if (M0.length) { const r = await json(`data/${genre}?ids=${M0.join(',')}`); for (const x of r.data) C[x.id] = genre === 'items' ? [x.name, icone(x.icon), x.icon, x.heavy, x.desc] : [x.name, x.identifier, x.icon, x.defense]; retiens(); } return C;
