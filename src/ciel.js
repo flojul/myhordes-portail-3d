@@ -93,15 +93,17 @@ ciel.prepare = (o) => (prete && !change() ? prete : prete = (async () => {
 })().catch((e) => { prete = null; throw e; }));
 // À loisir seulement : une image de deux points, aussitôt recouverte par celle de la ville, pour que l'ombre et les tampons soient prêts eux aussi
 ciel.chauffe = async (o) => { await ciel.prepare(o); await new Promise((f) => setTimeout(f, 1200)); if (ciel.actif || rendu.getRenderTarget()) return; const v = rendu.getViewport(new THREE.Vector4()); rendu.setViewport(0, 0, 2, 2); rendu.setScissor(0, 0, 2, 2); rendu.setScissorTest(true); rendu.shadowMap.needsUpdate = true; try { rendu.render(sc, cam); } finally { rendu.setScissorTest(false); rendu.setViewport(v); rendu.shadowMap.needsUpdate = true; } };
+const eclaire = () => { const n = jour.nuit; soleilC.color.set('#ffe2b4').lerp(new THREE.Color('#ffc07a'), n); soleilC.intensity = 2.5 - n * .25; voileC.color.set('#cfe0ff').lerp(new THREE.Color('#8fa6d8'), n); voileC.intensity = 1.05 + n * .15; }; let refait = null;
 ciel.ouvre = async (o) => {
   if (ciel.actif) return; await ciel.prepare(o); choisie = null; vue.oublie(); couches(); barre(); cadreE(); ecran = innerWidth + 'x' + innerHeight; ciel.actif = true; document.body.classList.add('ciel'); rendu.shadowMap.needsUpdate = true;
-  const n = jour.nuit; soleilC.color.set('#ffe2b4').lerp(new THREE.Color('#ffc07a'), n); soleilC.intensity = 2.5 - n * .25; voileC.color.set('#cfe0ff').lerp(new THREE.Color('#8fa6d8'), n); voileC.intensity = 1.05 + n * .15;      // la nuit, la table n'est plus éclairée que par une lampe
+  eclaire();      // la nuit, la table n'est plus éclairée que par une lampe
   const [x, z] = ouJoue(); vue.place(x, z, large() * .6); vue.va(...milieu(), large(), 4.2); await unePose(); await unePose();
 };
 ciel.ferme = () => { if (!ciel.actif) return; ciel.sort?.(); };
 ciel.descend = () => { if (ciel.actif) vue.va(...ouJoue(), vue.r * .55, 3.2); };
 ciel.quitte = () => { ciel.actif = false; vue.oublie(); vue.but = vue.ancre = vue.elan = null; document.body.classList.remove('ciel'); vise = null; monde.vise.value.set(-99, -99); };
-ciel.maj = () => { if (ciel.actif) couches(); };
+// La carte du jeu peut arriver, ou s'agrandir, une fois la vue ouverte (depuis la ville, elle est lue à ce moment-là) : la maquette est refaite à sa taille
+ciel.maj = () => { if (!ciel.actif) return; if (!change()) return couches(); refait ||= ciel.prepare({ img: img0, murs: ciel.murs }).then(() => { if (!ciel.actif) return; eclaire(); vue.oublie(); rendu.shadowMap.needsUpdate = true; vue.va(...milieu(), large(), 4.2); }).catch((e) => console.error(e)).finally(() => { refait = null; if (ciel.actif) { if (change()) ciel.maj(); else couches(); } }); };
 ciel.montre = (c) => {                // la case choisie : elle reste visible à côté du panneau qui s'ouvre, et assez grande au doigt
   choisie = c; E.choisie = c && [c.x, c.y]; plaques.change(); if (!c) return; const X = c.x * D, Z = -c.y * D; setTimeout(() => { if (!ciel.actif || choisie !== c) return; const [a, b] = vue.ecran(X, Z), [l, h] = vue.libre(), p = vue.ppu() * D, r = p < 30 ? vue.r * p / 38 : vue.r; if (r !== vue.r || Math.abs(a - innerWidth / 2 + vue.dx) > l - p || Math.abs(b - innerHeight / 2 + vue.dy) > h - p) vue.vers(X, Z, r); }, 450);
 };
