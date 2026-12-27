@@ -1,4 +1,4 @@
-// Dehors : le portail dessine quatre flèches sur le sable, autour du personnage ; les quatre vraies flèches de la carte du jeu, rendues transparentes, sont posées dessus.
+// Dehors : le portail dessine quatre étiquettes autour du personnage ; les quatre vraies flèches de la carte du jeu, rendues transparentes, sont posées dessus.
 // Quand la souris va sur la carte, elles y reprennent leur place et leur aspect d'origine ; le reste du temps, leur dessin y reste affiché.
 // La colonne de la carte (carte, points de contrôle, guide) passe à gauche, sous le menu du portail.
 // Rien n'est cliqué par le portail : seuls la place et l'aspect changent. Aucune requête, aucun clic envoyé.
@@ -12,7 +12,7 @@ globalThis.portail3dFleches = (dit) => {
     ${F}::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; background-repeat: no-repeat; background-image: var(--f-north, none), var(--f-south, none), var(--f-west, none), var(--f-east, none); --a: calc(var(--f-z, 1.2) * 81px); --b: calc(var(--f-z, 1.2) * 26.85px); background-size: var(--a) var(--b), var(--a) var(--b), var(--b) var(--a), var(--b) var(--a); background-position: 50% calc(var(--f-z, 1.2) * 16.6px), 50% calc(100% - var(--f-z, 1.2) * 11.6px), calc(var(--f-z, 1.2) * 17.1px) 50%, calc(100% - var(--f-z, 1.2) * 17.1px) 50%; }
     /* le jeu décale sa carte selon la souris : pas quand elle est sur une flèche, loin de la carte */
     html.portail3d.portail3d-fleches:not(.portail3d-carte) #content hordes-map .react_map_area:has(.action-move:hover) .zone-plane-parent { transform: none !important; }
-    ${NOMS.map((n) => `${F} > .action-move-${n} { left: var(--f-${n}-x) !important; top: var(--f-${n}-y) !important; width: var(--f-${n}-l) !important; height: var(--f-${n}-h) !important; clip-path: var(--f-${n}-f); }`).join('\n    ')}
+    ${NOMS.map((n) => `${F} > .action-move-${n} { left: var(--f-${n}-x) !important; top: var(--f-${n}-y) !important; width: var(--f-${n}-l) !important; height: var(--f-${n}-h) !important; }`).join('\n    ')}
     html.portail3d.portail3d-fleches.portail3d-pas #content hordes-map .action-move { opacity: 0; pointer-events: none !important; }
     html.portail3d.portail3d-gauche [data-portail3d] > .manual-background { position: fixed !important; left: var(--g-x); top: var(--g-y); width: var(--g-l) !important; max-width: none !important; max-height: var(--g-h); margin: 0 !important; box-sizing: border-box; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #7e4d2a transparent; visibility: visible !important; pointer-events: auto; }
     html.portail3d.portail3d-gauche [data-portail3d] > .manual-background ~ .cell:not(.flavour-quote) { width: 100% !important; max-width: none !important; margin-left: 0 !important; }`;
@@ -32,10 +32,10 @@ globalThis.portail3dFleches = (dit) => {
   // Un pas demandé : les flèches s'effacent jusqu'à l'arrivée (ou 4 s, si le jeu a refusé le déplacement)
   addEventListener('click', (e) => { if (e.isTrusted && actif() && e.target.closest?.('hordes-map .action-move')) { H.classList.add('portail3d-pas'); clearTimeout(fin); fin = setTimeout(() => { libere(); lit(); }, 4000); lit(); } }, true);
   return {
-    // L : [x, y, largeur, hauteur, puis les points de la zone à cliquer, en % (le triangle, moins les personnes debout devant)] pour nord, ouest, est et sud ; rien quand le personnage marche ou n'est pas dehors
+    // L : [x, y, largeur, hauteur] pour nord, ouest, est et sud ; rien quand le personnage marche ou n'est pas dehors
     recoit(L) {
-      if (!Array.isArray(L) || L.length !== 4 || !L.every((q) => Array.isArray(q) && q.length >= 10 && q.length < 600 && q.length % 2 === 0 && q.every(Number.isFinite))) { libere(); return montre(false); }
-      L.forEach(([x, y, l, h, ...f], i) => { const n = '--f-' + NOMS[i]; H.style.setProperty(n + '-x', x + 'px'); H.style.setProperty(n + '-y', y + 'px'); H.style.setProperty(n + '-l', l + 'px'); H.style.setProperty(n + '-h', h + 'px'); H.style.setProperty(n + '-f', `polygon(${f.map((v, k) => v + '%' + (k % 2 && k < f.length - 1 ? ',' : '')).join(' ')})`); }); montre(true); lit();
+      if (!Array.isArray(L) || L.length !== 4 || !L.every((q) => Array.isArray(q) && q.length === 4 && q.every(Number.isFinite))) { libere(); return montre(false); }
+      L.forEach(([x, y, l, h], i) => { const n = '--f-' + NOMS[i]; H.style.setProperty(n + '-x', x + 'px'); H.style.setProperty(n + '-y', y + 'px'); H.style.setProperty(n + '-l', l + 'px'); H.style.setProperty(n + '-h', h + 'px'); }); montre(true); lit();
     },
     // La place de la colonne de la carte, à gauche ; rien : elle reste dans la page
     gauche(r) { if (!r) return H.classList.remove('portail3d-gauche'); style(); for (const k of 'xylh') H.style.setProperty('--g-' + k, Math.round(+r[k] || 0) + 'px'); H.classList.add('portail3d-gauche'); },
