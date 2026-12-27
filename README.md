@@ -16,6 +16,10 @@ Une ville [MyHordes](https://myhordes.eu) à visiter en 3D dans le navigateur, a
 
 L'extension pose la ville en 3D derrière les vraies pages du jeu, sur Chrome, Edge ou Brave. Elle est encore à l'essai. **[L'installer depuis le Chrome Web Store](https://chromewebstore.google.com/detail/portail-3d-pour-myhordes/jlpillfhnojpfhkibjddapbfebmflgbk)** : elle se met ensuite à jour toute seule. Pour avoir une nouvelle version sans attendre l'examen de Google : [télécharger le ZIP](https://github.com/flojul/myhordes-portail-3d/releases/latest), puis suivre l'[installation en quatre étapes](extension/LISEZMOI.md#installer-chrome-edge-brave-sur-ordinateur). Avant de l'installer, lisez [ce qu'elle lit, ce qu'elle fait et ce qu'elle ne fait pas](extension/LISEZMOI.md).
 
+## Fait avec l'aide d'une IA
+
+Le code de ce portail est écrit en grande partie avec Claude, une IA d'Anthropic, sous la direction de l'auteur du projet. Les modèles 3D des bâtiments, des chantiers et de la plupart des objets, ainsi que l'icône, viennent aussi de ce code. Les images du jeu, les personnages, leurs animations et les matières ne sont pas générés par une IA : leur origine est indiquée dans les [crédits](#licences-et-crédits).
+
 ## Responsabilité
 
 **Vous utilisez ce portail à vos propres risques. Ses auteurs et contributeurs ne pourront pas être tenus responsables d’une sanction (avertissement, suspension, bannissement), de la perte d’un citoyen, de PA ou d’objets, ni de toute autre conséquence de son utilisation, dans les limites permises par la loi.** Le portail est écrit pour respecter les règles des scripts de MyHordes, mais il n’est pas validé par l’équipe du jeu, qui reste seule à décider. En cas de doute, n’utilisez pas l’extension.
