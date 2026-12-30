@@ -9,12 +9,14 @@ Une ville [MyHordes](https://myhordes.eu) à visiter en 3D dans le navigateur, a
 ## Ce que c'est, et ce que ce n'est pas
 
 - C'est une **démo**. La ville de Fort-Gamelle, ses habitants, son forum et ses messages sont inventés.
-- Elle **ne se connecte pas** à MyHordes : pas de compte, pas de mot de passe, aucune donnée envoyée. On n'y joue pas ses vraies parties : c'est le rôle de l'[extension de navigateur](extension/LISEZMOI.md), encore à l'essai.
+- Elle **ne se connecte pas** à MyHordes : pas de compte, pas de mot de passe, aucune donnée envoyée. On n'y joue pas ses vraies parties : c'était le rôle de l'extension de navigateur, aujourd'hui suspendue.
 - C'est un projet de fan. Il n'est ni fait ni approuvé par l'équipe de MyHordes ou par Motion Twin.
 
-## Jouer ses vraies parties : l'extension
+## Jouer ses vraies parties : l'extension est suspendue
 
-L'extension pose la ville en 3D derrière les vraies pages du jeu, sur Chrome, Edge ou Brave. Elle est encore à l'essai. **[L'installer depuis le Chrome Web Store](https://chromewebstore.google.com/detail/portail-3d-pour-myhordes/jlpillfhnojpfhkibjddapbfebmflgbk)** : elle se met ensuite à jour toute seule. Pour avoir une nouvelle version sans attendre l'examen de Google : [télécharger le ZIP](https://github.com/flojul/myhordes-portail-3d/releases/latest), puis suivre l'[installation en quatre étapes](extension/LISEZMOI.md#installer-chrome-edge-brave-sur-ordinateur). Avant de l'installer, lisez [ce qu'elle lit, ce qu'elle fait et ce qu'elle ne fait pas](extension/LISEZMOI.md).
+**Depuis le 30 décembre 2026, l'extension n'est plus proposée au téléchargement.** Pour dessiner la ville, elle lit elle-même des pages et des données du jeu depuis le navigateur du joueur, ce que les règles de MyHordes n'autorisent pas. Sa diffusion est arrêtée en attendant l'avis de l'équipe du jeu.
+
+**Si vous l'avez déjà installée**, nous vous conseillons de la désactiver ou de la supprimer dans la page des extensions de votre navigateur. La démo, elle, ne se connecte pas au jeu et reste ouverte.
 
 ## Fait avec l'aide d'une IA
 
