@@ -16,6 +16,8 @@ const mots = new Set(
     .filter(existsSync)
     .flatMap((f) => readFileSync(f, 'utf8').match(/[A-Za-z][\w-]*/g)),
 );
+// La carte de l'Outre-Monde (src/carte-jeu.js) : ses mots ne comptent que dans les règles de la carte
+const motsCarte = new Set(readFileSync('src/carte-jeu.js', 'utf8').match(/[A-Za-z][\w-]*/g));
 const CORPS = {
     'data-theme-name': 'none',
     'data-theme-daytime': 'day',
@@ -33,6 +35,8 @@ const CORPS = {
     ...Array.from({ length: 24 }, (_, i) => 'time-' + i),
   ]);
 const garde = (sel) => {
+  const deCarte = /\.react_map_area/.test(css.generate(sel)),
+    connu = (n) => mots.has(n) || seuls.has(n) || (deCarte && motsCarte.has(n));
   let ok = true,
     non = 0;
   css.walk(sel, {
@@ -40,7 +44,7 @@ const garde = (sel) => {
       if (n.type === 'PseudoClassSelector' && n.name === 'not') non++;
       if (non) return;
       if (n.type === 'ClassSelector' || n.type === 'IdSelector') {
-        if (!mots.has(n.name) && !seuls.has(n.name)) ok = false;
+        if (!connu(n.name)) ok = false;
       } else if (n.type === 'TypeSelector') {
         if (n.name.startsWith('hordes-') && !mots.has(n.name)) ok = false;
       } else if (n.type === 'AttributeSelector') {
@@ -74,7 +78,7 @@ css.walk(a, {
   visit: 'Atrule',
   leave(n, item, list) {
     if (n.block && !n.block.children.size) list.remove(item);
-    if (n.name === 'font-face' && !/Nunito|Courier Prime/.test(css.generate(n))) list.remove(item);
+    if (n.name === 'font-face' && !/Nunito|Courier Prime|visitor2/.test(css.generate(n))) list.remove(item);
     if (n.name === 'media' && /print/.test(css.generate(n.prelude))) list.remove(item);
   },
 });

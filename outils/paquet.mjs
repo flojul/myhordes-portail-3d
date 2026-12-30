@@ -21,6 +21,7 @@ const REGLES = {
     '.png': 'dataurl',
     '.jpg': 'dataurl',
     '.webp': 'dataurl',
+    '.svg': 'dataurl',
     '.glb': 'binary',
     '.bin': 'binary',
   },

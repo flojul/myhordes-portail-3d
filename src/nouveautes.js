@@ -4,6 +4,23 @@
 // À chaque version : ajouter un bloc en haut, avec en premier ce qui est ajouté.
 export const NOUVEAUTES = [
   {
+    v: '0.7.1',
+    quoi: [
+      [
+        'Ajouté',
+        [
+          'En ville, un panneau de bois montre le chantier recommandé, une fois que vous avez ouvert la page « Chantiers ».',
+        ],
+      ],
+      [
+        'Changé',
+        [
+          'Si vous ouvrez la 3D dehors, le menu de la ville s’ouvre aussi à votre retour en ville, sauf sur un petit écran.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '0.7.0',
     quoi: [
       [

@@ -186,12 +186,6 @@ ul {
 summary {
   cursor: pointer;
 }
-.m-carte {
-  padding: 6px 2px 0;
-}
-.m-carte .carte {
-  margin-top: 8px;
-}
 /* Panneau : une page du jeu */
 #volet {
   top: calc(var(--bandeau, 74px) + 14px);
@@ -789,48 +783,6 @@ button.niv {
   text-shadow:
     0 0 2px #000,
     0 0 2px #000;
-}
-.rose {
-  display: grid;
-  grid-template: 'a haut b' auto 'gauche centre droite' auto 'c bas d' auto / 1fr 1fr 1fr;
-  gap: 4px;
-  max-width: 270px;
-  margin: 0 auto;
-}
-.m-carte .rose {
-  grid-template: 'gauche haut bas droite' auto / 1fr 1fr 1fr 1fr;
-}
-.m-carte .rose .bouton {
-  margin: 0;
-  min-height: 28px;
-  text-align: center;
-}
-.rose .haut {
-  grid-area: haut;
-}
-.rose .gauche {
-  grid-area: gauche;
-}
-.rose .droite {
-  grid-area: droite;
-}
-.rose .bas {
-  grid-area: bas;
-}
-.rose .centre {
-  grid-area: centre;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  color: var(--petit);
-}
-.rose .bouton {
-  min-height: 38px;
-  padding: 3px 6px;
-}
-.rose small {
-  font-weight: 400;
-  color: #ffd0b0;
 }
 .plan {
   display: grid;
@@ -2369,4 +2321,41 @@ body:not(.dans-ruine) #notifications {
   list-style: disc;
   margin: 0;
   padding-left: 20px;
+}
+
+/* Démo : le menu en deux cadres, comme dans une vraie partie (le bloc du portail, puis la colonne du jeu) */
+#tiroir.deux {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#tiroir.deux::before,
+#tiroir.deux::after {
+  display: none;
+}
+#tiroir.deux #menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#tiroir.deux #menu > .cadre {
+  flex: none;
+  padding: 11px;
+}
+#menu > .cadre > .marque {
+  display: block;
+  font-size: 1.3rem;
+  font-variant: small-caps;
+  color: #fff;
+}
+.react_map_area .bouton.map_button {
+  min-height: 0 !important;
+  margin: 0;
+}
+/* il s'arrête au-dessus des réglages de la démo */
+@media (min-width: 1020px) and (min-height: 521px) {
+  #tiroir.deux {
+    max-height: calc(100dvh - var(--bandeau, 74px) - var(--temps, 86px) - 112px);
+  }
 }

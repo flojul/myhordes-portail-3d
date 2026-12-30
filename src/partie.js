@@ -821,13 +821,22 @@ export function corpsVus(laCase) {
 // ouverte est reposée, sans être redemandée au jeu
 const REPRISE = 'portail3d.reprise',
   MENU_OUVERT = 'portail3d.reprise.menu';
-let enAttente = null;
+let enAttente = null,
+  menuOffert = false;
+// Une seule fois, à la première vue de la ville (aussi quand la 3D a été ouverte dehors) ; ensuite, le joueur décide
+function offreMenu() {
+  if (menuOffert) return;
+  menuOffert = true;
+  if (innerWidth > 1019 && !document.body.classList.contains('menu')) REEL.recu?.({ quoi: 'menu' });
+}
 REEL.debut = () => {
   const aRouvrir = sessionStorage.getItem(REPRISE);
   sessionStorage.removeItem(REPRISE);
   // Le menu du jeu est ouvert d'office s'il ne couvre pas la page ; après un rechargement, il reste comme il était
   const menu = sessionStorage.getItem(MENU_OUVERT);
-  if (menu ? menu === '1' : J.lieu === 'ville' && !REEL.enDehors && innerWidth > 1019) REEL.recu?.({ quoi: 'menu' });
+  if (menu === '1') REEL.recu?.({ quoi: 'menu' });
+  if (menu) menuOffert = true;
+  else if (J.lieu === 'ville' && !REEL.enDehors) offreMenu();
   sessionStorage.removeItem(MENU_OUVERT);
   if (aRouvrir && J.lieu === 'ville' && !REEL.enDehors) {
     REEL.reprend = true;
@@ -943,7 +952,10 @@ async function change({ chemin, neuf, corps, affiches }) {
     suisDehors(page);
     return revient && REEL.recu?.({ quoi: 'revient' });
   }
-  if (REEL.pret && J.lieu !== 'ville' && /^town\//.test(chemin)) retourVille(page);
+  if (REEL.pret && J.lieu !== 'ville' && /^town\//.test(chemin)) {
+    retourVille(page);
+    offreMenu();
+  }
   if (!REEL.pret) {
     enAttente = { chemin, neuf, corps };
     return;

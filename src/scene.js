@@ -1462,6 +1462,7 @@ function passePorte(fin) {
     ancre = null;
     fin();
   });
+  if (innerWidth > 1019) plie(true); // la carte du jeu est toujours là, dehors
   tiroir();
 }
 function rentre() {
@@ -3431,7 +3432,74 @@ function majChantier(K, av) {
     if (K.n === 'Éclairage public' || K.n === 'Habitations fortifiées') refaire();
   }
 }
+// Le chantier recommandé, tel que la page « Chantiers » du jeu l'annonce : un panneau de bois planté à côté de lui.
+// En vraie partie, rien tant que le joueur n'a pas ouvert cette page. Il ne se clique pas et n'ouvre rien.
+let planteReco = null,
+  signeReco = '';
+const PRES_RECO = {
+  porte: [5.4, R - 4.2],
+  rempart: [5.4, R - 4.2],
+  puits: [7.6, 5.2],
+  atelier: [11.6, 3.4],
+  cimetiere: [-4, -33.4],
+};
+function placeReco(K) {
+  const l = lieuDe(K);
+  if (typeof l !== 'string') {
+    const [x, z] =
+        l.hors || l.p == null ? [1.3, l.hors ? 3 * (l.e1 ?? 1) + 0.9 : 2.3] : [l.cx + l.l * 0.55, l.cz + l.p + 0.7],
+      s = Math.sin(l.ry),
+      c = Math.cos(l.ry);
+    return [l.x3 + x * c + z * s, l.z3 - x * s + z * c, l.ry];
+  }
+  const [x, z] = PRES_RECO[l] || [2.8, -3.6];
+  return [x, z, l === 'porte' || l === 'rempart' ? pi : 0];
+}
+function panneauReco() {
+  const K = M.CH.filter((k) => k.reco && !fini(k) && (REEL.actif || M.ouvert(k))).sort((a, b) => b.reco - a.reco)[0],
+    signe = K ? K.n + (K.fait ? '+' : '') : '';
+  if (signe === signeReco) return;
+  signeReco = signe;
+  if (planteReco) {
+    scene.remove(planteReco);
+    planteReco.traverse((q) => {
+      q.geometry?.dispose();
+      if (q.material?.map && q.material.transparent) {
+        q.material.map.dispose();
+        q.material.dispose();
+      }
+    });
+  }
+  planteReco = null;
+  if (!K) return;
+  const [x, z, ry] = placeReco(K),
+    o = (planteReco = new THREE.Group()),
+    planche = (l, h, e, X, Y, Z, rz = 0) => {
+      const g = new THREE.BoxGeometry(l, h, e),
+        b = new THREE.Mesh(g, mats.bois);
+      g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(72).fill(0.85), 3));
+      b.position.set(X, Y, Z);
+      b.rotation.z = rz;
+      b.castShadow = b.receiveShadow = true;
+      o.add(b);
+    },
+    ecrit = (t, l, h, y) => {
+      const e = enseigne(t, l, h, '#24100a');
+      e.position.set(0, y, 0.064);
+      o.add(e);
+    };
+  planche(0.09, 2.1, 0.09, -0.62, 1.02, -0.03, 0.02);
+  planche(0.09, 2.1, 0.09, 0.62, 1.02, -0.03, -0.015);
+  planche(1.72, 0.34, 0.05, 0, 1.78, 0.035);
+  planche(1.72, 0.34, 0.05, 0, 1.42, 0.035);
+  ecrit('RECOMMANDÉ', 1.6, 0.3, 1.78);
+  ecrit(K.n, 1.6, 0.3, 1.42);
+  o.position.set(x, sol(x, z), z);
+  o.rotation.y = ry;
+  scene.add(o);
+}
 function machines(dt, t) {
+  panneauReco();
   if (J.jour !== jourVu) {
     jourVu = J.jour;
     sang.value = 1 - Math.exp(-Math.max(0, J.jour - 1) / 16);
@@ -6158,6 +6226,7 @@ function prepare() {
       relu,
       AMELIORATIONS: { RANGS, PIED, ENTREE, DEHORS, TAS, CHEZ, PRES },
       SITES,
+      panneau: () => planteReco,
       LAMPES,
       MURS,
       PLAN,
@@ -6243,6 +6312,7 @@ function prepare() {
       setTimeout(() => ciel.chauffe(cielO).catch(console.error), 4500);
       corpsRestants();
       REEL.debut?.();
+      if (!REEL.actif && innerWidth > 1019) (plie(true), document.activeElement?.blur()); // démo : comme en vraie partie ; dehors, la carte est dans ce menu
       if (inconnu('citoyens')) setTimeout(() => inconnu('citoyens') && REEL.incomplet(), 4500);
       if (REEL.actif && J.lieu === 'dehors') ouvre('dehors');
       annonceNouveautes();

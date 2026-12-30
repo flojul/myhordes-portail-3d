@@ -47,6 +47,7 @@ import {
 import * as M from './jeu.js';
 import { choixDemo, retiensChoix } from './decouverte.js';
 import { jamaisLu, REEL, auPont, signale } from './partie.js';
+import { carteJeu } from './carte-jeu.js';
 import { regleAgression } from './agression.js';
 import { AV } from './avatars.js';
 import * as B from './bandeau.js';
@@ -783,6 +784,9 @@ B.installe({
     gauche();
   },
 });
+if (!REEL.extension) {
+  $('#tiroir').classList.replace('cadre', 'deux');
+}
 const deux0 = (x) => String(Math.floor(x)).padStart(2, '0');
 export const horloge = () => {
   majTemps();
@@ -939,24 +943,12 @@ export function tiroir() {
         }),
       ),
     );
+  // Comme dans une vraie partie : le petit bloc du portail, puis la colonne du jeu (son menu en ville, sa carte dehors)
   av.replaceChildren(
-    ...[
-      div('town-menu row', d ? zone : vue),
-      d ? null : div('row town-menu', cases),
-      d ? null : div('row', ev),
-      d
-        ? div(
-            'm-carte',
-            J.lieu === 'dehors' && !REEL.actif ? rose() : null,
-            carteG({ clic: (c) => ouvre('case', c) }),
-            petit(
-              J.x || J.y
-                ? `Ville à ${M.km(J.x, J.y)} km. ${REEL.actif ? 'Pour marcher : les flèches de la carte du jeu, dans « Ma zone ».' : 'Un pas coûte 1 PA.'}`
-                : 'Vous êtes aux portes de la ville.',
-            ),
-          )
-        : null,
-      d ? null : bat,
+    div(
+      'cadre',
+      el('b', 'marque', 'Portail 3D'),
+      J.lieu === 'ruine' ? div('town-menu row', zone) : null,
       div(
         'bas-menu',
         lien(
@@ -968,7 +960,12 @@ export function tiroir() {
           ici(() => ouvre('affichage')),
         ),
       ),
-    ].filter(Boolean),
+    ),
+    J.lieu === 'dehors'
+      ? div('cadre m-carte', carteJeu({ bouge: S.bouge }))
+      : d
+        ? ''
+        : div('cadre', div('town-menu row', vue), div('row town-menu', cases), div('row', ev), bat),
   );
   av.scrollTop = sc;
   gauche();
@@ -993,7 +990,8 @@ if (!REEL.actif) {
     moins = sens('−', -1, 'Jour précédent'),
     plus = sens('+', 1, 'Jour suivant');
   D.id = 'temps';
-  D.open = innerWidth > 900 && innerHeight > 600;
+  D.open = innerWidth > 900 && innerHeight > 860; // fermé, il laisse sa place à la colonne de gauche
+  new ResizeObserver(() => R.style.setProperty('--temps', D.offsetHeight + 'px')).observe(D);
   h.setAttribute('aria-label', 'Heure de la ville');
   jour.setAttribute('aria-live', 'polite');
   let veut = null;
@@ -3207,7 +3205,7 @@ P.porte = () => {
         ),
         div(
           '',
-          carteG({ clic: (c) => ouvre('case', c) }),
+          REEL.actif ? carteG({ clic: (c) => ouvre('case', c) }) : carteJeu({ clic: (c) => ouvre('case', c) }),
           bouton('Carte vue du ciel', () => S.ciel(), { i: 'g_item_map' }),
           bouton('Expéditions', () => ouvre('carte'), { i: 'g_planner' }),
         ),
@@ -3413,12 +3411,6 @@ P.case = (c) => {
     va: 'case',
   };
 };
-const DIR = [
-  ['Nord', 0, 1, 'haut'],
-  ['Ouest', -1, 0, 'gauche'],
-  ['Est', 1, 0, 'droite'],
-  ['Sud', 0, -1, 'bas'],
-];
 P.dehors = () => {
   const c = M.ici(),
     b = c.bat,
@@ -3462,10 +3454,8 @@ P.dehors = () => {
     ),
     aide(
       bl ? 'Vous ne pouvez pas partir tant que les zombies sont plus forts que vous.' : 'Pour avancer, utilisez les ',
-      bl ? [''] : ['flèches du clavier'],
-      bl ? '' : ', ou choisissez une case voisine sur la ',
-      bl ? [''] : ['carte vue du ciel'],
-      bl ? '' : '. Chaque pas coûte 1 PA.',
+      bl ? [''] : ['flèches de la carte'],
+      bl ? '' : ' (dans le menu) ou celles du clavier. Chaque pas coûte 1 PA.',
     ),
   );
   if (bl) n.push(div('note note-critical zone-blocked-warning', `${c.z} zombies contrôlent cette zone !`));
@@ -3844,23 +3834,6 @@ P.dehors = () => {
     );
   return { n, va: 'dehors' };
 };
-function rose() {
-  const bl = M.bloque(M.ici()),
-    d = div('rose');
-  for (const [t, dx, dy, k] of DIR) {
-    const v = carte.get(cle(J.x + dx, J.y + dy)),
-      x = bouton(t, () => S.bouge(dx, dy), { c: 'mini ' + k, cle: 'dir' + k });
-    x.title = `Aller au ${t} pour 1 PA`;
-    if (!v || bl || J.pa < 1) {
-      x.disabled = true;
-      x.title = !v ? 'Fin de la carte' : bl ? 'Les zombies bloquent la zone' : 'Plus de PA';
-    }
-    S.lie?.(x, v);
-    d.append(x);
-  }
-  return d;
-}
-
 /* ---------- Lieux ouverts par les chantiers ---------- */
 const titreP = (t) => el('h1', 'page-head', t),
   barreV = (c, n, t) => {
