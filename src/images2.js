@@ -18,4 +18,24 @@ import x15 from '../assets/jeu/build/images/building/small_wallimprove.da2782bf.
 import x16 from '../assets/jeu/build/images/building/item_tagger.26a7cd0b.gif';
 import x17 from '../assets/jeu/build/images/building/item_soul_blue_static.4f0720cd.gif';
 import x18 from '../assets/jeu/build/images/icons/small_middot.d673b4c1.gif';
-export const X = {'x_small_middot': x18, 'x_small_parent': x0, 'x_small_parent2': x1, 'x_small_view': x2, 'x_player_online': x3, 'x_player_offline': x4, 'x_small_more2': x5, 'x_burger': x6, 'x_escort_on': x7, 'x_fist': x8, 'x_small_remove': x9, 'x_item_bag': x10, 'x_small_door_closed': x11, 'x_small_water': x12, 'x_small_refine': x13, 'x_small_building': x14, 'x_small_wallimprove': x15, 'x_item_tagger': x16, 'x_item_soul_blue_static': x17, };
+export const X = {
+  x_small_middot: x18,
+  x_small_parent: x0,
+  x_small_parent2: x1,
+  x_small_view: x2,
+  x_player_online: x3,
+  x_player_offline: x4,
+  x_small_more2: x5,
+  x_burger: x6,
+  x_escort_on: x7,
+  x_fist: x8,
+  x_small_remove: x9,
+  x_item_bag: x10,
+  x_small_door_closed: x11,
+  x_small_water: x12,
+  x_small_refine: x13,
+  x_small_building: x14,
+  x_small_wallimprove: x15,
+  x_item_tagger: x16,
+  x_item_soul_blue_static: x17,
+};

@@ -1,10 +1,10 @@
 {
   "name": "myhordes-portail-3d",
-  "version": "0.6.11",
+  "version": "0.7.0",
   "private": true,
   "description": "Démo non officielle : MyHordes en 3D dans le navigateur",
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "scripts": { "build": "node construire.mjs", "start": "node outils/servir.mjs", "css": "node outils/origine-css.mjs", "extension": "node construire.mjs && node outils/extension.mjs", "livre": "node outils/extension.mjs extension-prete" },
-  "devDependencies": { "css-tree": "^3.1.0", "esbuild": "0.28.2", "three": "0.188.0" }
+  "scripts": { "build": "node construire.mjs", "start": "node outils/servir.mjs", "css": "node outils/origine-css.mjs", "extension": "node construire.mjs && node outils/extension.mjs", "forme": "prettier --write construire.mjs outils src extension", "verifie": "node outils/aucune-demande.mjs", "livre": "node outils/extension.mjs extension-prete" },
+  "devDependencies": { "css-tree": "^3.1.0", "esbuild": "0.28.2", "prettier": "3.10.3", "three": "0.188.0" }
 }

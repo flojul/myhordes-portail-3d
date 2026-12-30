@@ -9,14 +9,16 @@ Une ville [MyHordes](https://myhordes.eu) à visiter en 3D dans le navigateur, a
 ## Ce que c'est, et ce que ce n'est pas
 
 - C'est une **démo**. La ville de Fort-Gamelle, ses habitants, son forum et ses messages sont inventés.
-- Elle **ne se connecte pas** à MyHordes : pas de compte, pas de mot de passe, aucune donnée envoyée. On n'y joue pas ses vraies parties : c'était le rôle de l'extension de navigateur, aujourd'hui suspendue.
+- Elle **ne se connecte pas** à MyHordes : pas de compte, pas de mot de passe, aucune donnée envoyée. On n'y joue pas ses vraies parties : c'est le rôle de l'[extension de navigateur](extension/LISEZMOI.md), encore à l'essai.
 - C'est un projet de fan. Il n'est ni fait ni approuvé par l'équipe de MyHordes ou par Motion Twin.
 
-## Jouer ses vraies parties : l'extension est suspendue
+## Jouer ses vraies parties : l'extension
 
-**Depuis le 30 décembre 2026, l'extension n'est plus proposée au téléchargement.** Pour dessiner la ville, elle lit elle-même des pages et des données du jeu depuis le navigateur du joueur, ce que les règles de MyHordes n'autorisent pas. Sa diffusion est arrêtée en attendant l'avis de l'équipe du jeu.
+L'extension pose la ville en 3D derrière les vraies pages du jeu, sur Chrome, Edge ou Brave. Elle est encore à l'essai : [télécharger le ZIP](https://github.com/flojul/myhordes-portail-3d/releases/latest), puis suivre l'[installation](extension/LISEZMOI.md#installer-chrome-edge-brave-sur-ordinateur). Avant de l'installer, lisez [ce qu'elle lit, ce qu'elle fait et ce qu'elle ne fait pas](extension/LISEZMOI.md).
 
-**Si vous l'avez déjà installée**, nous vous conseillons de la désactiver ou de la supprimer dans la page des extensions de votre navigateur. La démo, elle, ne se connecte pas au jeu et reste ouverte.
+**Ce qui a changé avec la version 0.7.0 :** l'extension ne demande plus rien au jeu. Elle lit seulement ce qui est affiché sur les pages que vous ouvrez, et n'envoie rien de votre partie à personne. Elle a été réécrite pour suivre le règlement des scripts de MyHordes, mais **l'équipe du jeu ne l'a pas validée** et reste seule à décider.
+
+**Si vous avez une version plus ancienne,** remplacez-la ou supprimez-la : les versions 0.6 demandaient elles-mêmes des pages et des données au jeu, ce que les règles de MyHordes n'autorisent pas.
 
 ## Fait avec l'aide d'une IA
 
@@ -35,7 +37,7 @@ Le code de ce portail est écrit en grande partie avec Claude, une IA d'Anthropi
 - Lire la gazette, le registre et le forum, prendre son eau, participer à un chantier, fabriquer à l'atelier.
 - Sortir par la Grande Porte, se déplacer dans l'Outre-Monde, fouiller, explorer un hôpital, un hôtel et un bunker abandonnés.
 - Passer la nuit et découvrir la gazette du lendemain.
-- Trouver les clins d'œil cachés aux autres jeux de Motion Twin (dessinés pour ce projet, sans image reprise ni effet sur la partie).
+- Dans la démo seulement : trouver les clins d'œil cachés aux autres jeux de Motion Twin (dessinés pour ce projet, sans image reprise).
 
 ![L'écran de chargement](docs/chargement.jpg)
 
@@ -53,6 +55,8 @@ npm run build   # écrit site/ et portail-hors-ligne.html (un seul fichier, à o
 npm start       # http://127.0.0.1:8940
 ```
 
+**Pour lire le code,** commencez par [docs/lire-le-code.md](docs/lire-le-code.md) : le rôle de chaque fichier, ce que l'extension fait sur la page du jeu, et le sens des noms courts.
+
 | Dossier | Contenu |
 |---|---|
 | `src/scene.js` | la ville, l'Outre-Monde, la caméra |
@@ -65,6 +69,8 @@ npm start       # http://127.0.0.1:8940
 | `assets/` | modèles, matières, personnages et images du jeu |
 
 `npm run css` refait `src/style/origine.css` à partir d'une copie de MyHordes déjà construite (variable `MYHORDES`).
+
+`npm run forme` remet le code en forme, `npm run verifie` contrôle que le portail ne demande rien au jeu.
 
 Chaque envoi sur `main` remet la démo en ligne.
 

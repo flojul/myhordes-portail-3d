@@ -1,6 +1,97 @@
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1b120a radial-gradient(circle at 50% 20%, #4b2f1a, #1b120a 70%); font: 15px/1.5 Verdana, sans-serif; color: #f0d79e; }
-main { box-sizing: border-box; width: min(600px, 100vw - 24px); margin: 24px 0; padding: 22px 26px; background: linear-gradient(#5c3820, #432512); border: 1px solid #1f0f07; border-radius: 5px; box-shadow: inset 0 0 0 1px #a8703f, 0 6px 24px rgba(0, 0, 0, .6); }
-header { display: flex; gap: 16px; align-items: center; } h1 { margin: 0; font-size: 23px; font-variant: small-caps; color: #fff; text-shadow: 0 1px 2px #000; } header p { margin: 2px 0 0; font-size: 13px; } #mot { margin: 18px 0 14px; font-size: 16px; color: #fff; white-space: pre-line; }
-h2 { margin: 0 0 4px; font-size: 14px; color: #fff; } section { margin-top: 16px; padding-top: 14px; border-top: 1px solid #7e4d2a; font-size: 13px; } section p { margin: 4px 0; } a, .lien { color: #ffd98a; }
-button { font: inherit; cursor: pointer; } #faire { padding: 10px 20px; font-weight: 700; color: #fff; background: #7f5a1b; border: 1px solid #1f0f07; border-radius: 4px; box-shadow: inset 0 0 0 1px #d9a441; } #faire:hover { filter: brightness(1.15); } .lien { padding: 0; background: none; border: 0; text-decoration: underline; } :is(button, a):focus-visible { outline: 2px solid #ffdc00; outline-offset: 2px; }
-progress { width: 100%; height: 14px; accent-color: #d9a441; } [hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #1b120a radial-gradient(circle at 50% 20%, #4b2f1a, #1b120a 70%);
+  font:
+    15px/1.5 Verdana,
+    sans-serif;
+  color: #f0d79e;
+}
+main {
+  box-sizing: border-box;
+  width: min(600px, 100vw - 24px);
+  margin: 24px 0;
+  padding: 22px 26px;
+  background: linear-gradient(#5c3820, #432512);
+  border: 1px solid #1f0f07;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 1px #a8703f,
+    0 6px 24px rgba(0, 0, 0, 0.6);
+}
+header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+h1 {
+  margin: 0;
+  font-size: 23px;
+  font-variant: small-caps;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+header p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+#mot {
+  margin: 18px 0 14px;
+  font-size: 16px;
+  color: #fff;
+  white-space: pre-line;
+}
+h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: #fff;
+}
+section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #7e4d2a;
+  font-size: 13px;
+}
+section p {
+  margin: 4px 0;
+}
+a,
+.lien {
+  color: #ffd98a;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
+#faire {
+  padding: 10px 20px;
+  font-weight: 700;
+  color: #fff;
+  background: #7f5a1b;
+  border: 1px solid #1f0f07;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #d9a441;
+}
+#faire:hover {
+  filter: brightness(1.15);
+}
+.lien {
+  padding: 0;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+}
+:is(button, a):focus-visible {
+  outline: 2px solid #ffdc00;
+  outline-offset: 2px;
+}
+progress {
+  width: 100%;
+  height: 14px;
+  accent-color: #d9a441;
+}
+[hidden] {
+  display: none !important;
+}

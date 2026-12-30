@@ -1,44 +1,525 @@
 /* Le bandeau du jeu, posé en haut de la ville 3D. Même feuille pour les deux : dans une vraie partie elle déplace le vrai bandeau de la page
    (balises, images et bulles du jeu), dans la démo elle place le même balisage. Rien ici ne vaut tant que <html> n'a pas la classe portail3d-bandeau. */
-.portail3d-bandeau :is(.game-clock, .game-logout, .header-directory, .game-bar) { pointer-events: auto; } .portail3d.portail3d-bandeau :is(.game-clock, .game-logout, .header-directory, .game-bar) { visibility: visible; }
-.portail3d-bandeau #gma > .game-dropdown, .portail3d-bandeau #gma .text-menu > li > img:not(.burger-button > img) { display: none !important; }
-.portail3d-bandeau #gma { position: fixed; z-index: 6; left: 0; right: 0; top: 37px; width: auto; padding: 5px 0; box-sizing: border-box; pointer-events: none; }
-.portail3d-bandeau #gma::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 37px; margin-bottom: -5px; background: linear-gradient(rgba(16, 9, 5, .62), rgba(16, 9, 5, .3) 60%, transparent); }
+.portail3d-bandeau :is(.game-clock, .game-logout, .header-directory, .game-bar) {
+  pointer-events: auto;
+}
+.portail3d.portail3d-bandeau :is(.game-clock, .game-logout, .header-directory, .game-bar) {
+  visibility: visible;
+}
+.portail3d-bandeau #gma > .game-dropdown,
+.portail3d-bandeau #gma .text-menu > li > img:not(.burger-button > img) {
+  display: none !important;
+}
+.portail3d-bandeau #gma {
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: 37px;
+  width: auto;
+  padding: 5px 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.portail3d-bandeau #gma::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 37px;
+  margin-bottom: -5px;
+  background: linear-gradient(rgba(16, 9, 5, 0.62), rgba(16, 9, 5, 0.3) 60%, transparent);
+}
 /* Une ligne ; ce qui n'y tient pas (états nombreux, grand sac) passe à la suivante, jamais hors de l'écran */
-.portail3d-bandeau #gma > .game-bar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; row-gap: 3px; width: auto; height: auto; min-height: 32px; padding-right: 96px; box-sizing: border-box; }
-.portail3d-bandeau #gma > .game-bar::before { content: ""; order: 1; flex: 1 0 50px; height: 32px; }
-.portail3d-bandeau #gma .game-bar > .text-menu { display: flex; align-items: flex-start; gap: 4px; margin: 0; }
-.portail3d-bandeau #gma .game-bar > .ulcont { order: 3; position: relative; top: auto; left: auto; display: flex; gap: 4px; margin: 5px 4px 0 0 !important; } .portail3d-bandeau #gma .game-bar > .portail3d-defenses { order: 2; }
-.portail3d-bandeau #gma .game-bar > .status { order: 4; } .portail3d-bandeau #gma .game-bar > .rucksack { order: 5; flex: none; max-width: none; } .portail3d-bandeau #gma .game-bar > :is(.status, .rucksack) { white-space: nowrap; box-sizing: border-box; }
-.portail3d-bandeau #gma .rucksack.expanded > .over { display: inline-block; } .portail3d-bandeau #gma .rucksack.expanded { height: 30px; } .portail3d-bandeau #gma .rucksack > .more { display: none; }
-.portail3d-bandeau #gma .text-menu > li:not(.back-dash, .poll-dash) { display: block !important; box-sizing: border-box; }
+.portail3d-bandeau #gma > .game-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  row-gap: 3px;
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  padding-right: 96px;
+  box-sizing: border-box;
+}
+.portail3d-bandeau #gma > .game-bar::before {
+  content: '';
+  order: 1;
+  flex: 1 0 50px;
+  height: 32px;
+}
+.portail3d-bandeau #gma .game-bar > .text-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 auto 0 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.portail3d-bandeau #gma .game-bar > .ulcont {
+  order: 3;
+  position: relative;
+  top: auto;
+  left: auto;
+  display: flex;
+  gap: 4px;
+  margin: 5px 4px 0 0 !important;
+}
+.portail3d-bandeau #gma .game-bar > .status {
+  order: 4;
+}
+.portail3d-bandeau #gma .game-bar > .rucksack {
+  order: 5;
+  flex: none;
+  max-width: none;
+}
+.portail3d-bandeau #gma .game-bar > :is(.status, .rucksack) {
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.portail3d-bandeau #gma .rucksack.expanded > .over {
+  display: inline-block;
+}
+.portail3d-bandeau #gma .rucksack.expanded {
+  height: 30px;
+}
+.portail3d-bandeau #gma .rucksack > .more {
+  display: none;
+}
+.portail3d-bandeau #gma .text-menu > li:not(.back-dash, .poll-dash) {
+  display: block !important;
+  box-sizing: border-box;
+}
 /* Le bouton burger du jeu ouvre le menu de la ville */
-.portail3d-bandeau #gma .text-menu > li.burger-button { display: flex !important; align-items: center; gap: 7px; position: relative; left: 0; height: 28px; margin: 2px 8px 0 14px; padding: 0 10px; font-size: 1.3rem; font-variant: small-caps; color: #f0d79e; background: #a5381b; border: 1px solid #000; border-radius: 0; box-shadow: inset 0 0 0 1px #be9766; }
-.portail3d-bandeau #gma .burger-button::after { content: "Menu"; } .portail3d-bandeau #gma .burger-button > img { width: 16px; height: 16px; object-fit: contain; } .portail3d-bandeau #gma .burger-button:is(:hover, [aria-expanded="true"]) { background: #c2491f; color: #fff; }
-.portail3d-bandeau #gma :is([tabindex], button):focus-visible { outline: 2px solid #f0d79e; outline-offset: 1px; }
-/* Défense de la ville et attaque estimée, dans le même encadré que les PA */
-.portail3d-bandeau #gma .portail3d-defenses { cursor: pointer; } .portail3d-bandeau #gma .portail3d-defenses:hover { background-color: #7a3322; } .portail3d-bandeau #gma .portail3d-defenses > ul { display: flex; gap: 9px; margin-top: 0; padding: 0 3px; white-space: nowrap; } .portail3d-bandeau #gma .portail3d-defenses li { display: flex; align-items: center; gap: 4px; font-size: 1.15rem; line-height: 17px; color: #f0d79e; } .portail3d-bandeau #gma .portail3d-defenses li::before { content: none; } .portail3d-bandeau #gma .portail3d-defenses img { width: auto; height: 12px; }
-.portail3d-bandeau #gma .portail3d-defenses > .tooltip { font-size: 1rem; } .portail3d-bandeau #gma .portail3d-defenses:is(:hover, :focus-visible) > .tooltip { display: block; position: absolute; top: 100%; right: 0; width: 230px; margin: 6px 0 0; }
+.portail3d-bandeau #gma .text-menu > li.burger-button {
+  display: flex !important;
+  align-items: center;
+  gap: 7px;
+  position: relative;
+  left: 0;
+  height: 28px;
+  margin: 2px 8px 0 14px;
+  padding: 0 10px;
+  font-size: 1.3rem;
+  font-variant: small-caps;
+  color: #f0d79e;
+  background: #a5381b;
+  border: 1px solid #000;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px #be9766;
+}
+.portail3d-bandeau #gma .burger-button::after {
+  content: 'Menu';
+}
+.portail3d-bandeau #gma .burger-button > img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.portail3d-bandeau #gma .burger-button:is(:hover, [aria-expanded='true']) {
+  background: #c2491f;
+  color: #fff;
+}
+.portail3d-bandeau #gma :is([tabindex], button):focus-visible {
+  outline: 2px solid #f0d79e;
+  outline-offset: 1px;
+}
 /* Goule et aide du jeu : à leur place, sous le bandeau, sans sortir de l'écran. La barre de faim pend sous les états : ils passent après le sac, pour qu'elle ne le couvre pas */
-.portail3d-bandeau #gma .game-bar:has(.status-ghoul) > .status { order: 6; }
-.portail3d-bandeau #gma .status-ghoul { left: 0 !important; white-space: normal; box-sizing: border-box; } .portail3d-bandeau #gma [x-conditional-help] { position: fixed; left: auto; right: 10px; top: auto; width: min(400px, calc(100vw - 20px)); margin-top: 34px; box-sizing: border-box; font-size: 1.3rem; } .portail3d-bandeau #gma [x-conditional-help]::before { display: none; }
-/* « Retour » et sondage pendent sous le bandeau quand la place est libre ; sinon le panneau ou le menu les couvre, et sa croix fait la même chose */
-.portail3d-bandeau #gma .text-menu > li.back-dash { left: 0; top: 35px; } .portail3d-bandeau #gma .text-menu > li.poll-dash { left: 124px; top: 33px; } @media (max-width: 1099px) { .portail3d-bandeau #gma .text-menu > li:is(.back-dash, .poll-dash) { display: none; } } .portail3d-menu #gma .text-menu > li:is(.back-dash, .poll-dash) { display: none; }
-/* Horloge, sortie, annuaire : ceux du jeu, dans les mêmes coins. Pas de bouton de messages (#postbox) : l'enveloppe animée est sur « Ma Maison » */
-.portail3d-bandeau :is(.game-clock, .game-logout, .header-directory) { position: fixed; z-index: 7; } .portail3d-bandeau .game-clock { top: 0; right: 0; pointer-events: none; } .portail3d-bandeau .game-clock > div { pointer-events: none; } .portail3d-bandeau .game-clock > :is(.town-time, .attack-time) { pointer-events: auto; } .portail3d-bandeau .game-clock > :is(.town-day, .town-name) { color: #ffe2b0; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
-.portail3d-bandeau .game-logout { z-index: 8; top: 0; right: 0; } .portail3d-bandeau .header-directory { z-index: 8; left: 50px; top: 8px; } .portail3d-bandeau .mod-directory { left: 88px; }
+.portail3d-bandeau #gma .game-bar:has(.status-ghoul) > .status {
+  order: 6;
+}
+.portail3d-bandeau #gma .status-ghoul {
+  left: 0 !important;
+  white-space: normal;
+  box-sizing: border-box;
+}
+.portail3d-bandeau #gma [x-conditional-help] {
+  position: fixed;
+  left: auto;
+  right: 10px;
+  top: auto;
+  width: min(400px, calc(100vw - 20px));
+  margin-top: 34px;
+  box-sizing: border-box;
+  font-size: 1.3rem;
+}
+.portail3d-bandeau #gma [x-conditional-help]::before {
+  display: none;
+}
+/* « Retour » et sondage : dans la rangée des pages, à la ligne s'ils n'y tiennent pas. Rien ne les couvre, sur aucun écran, menu ouvert ou non */
+.portail3d-bandeau #gma .text-menu > li:is(.back-dash, .poll-dash) {
+  display: block !important;
+  position: relative;
+  order: 2;
+  flex: none;
+  left: auto;
+  top: auto;
+  margin: 0;
+  box-sizing: border-box;
+}
+.portail3d-bandeau #gma .text-menu > li.back-dash {
+  margin-top: -3px;
+}
+.portail3d-bandeau #gma .text-menu > li.poll-dash {
+  margin-top: -12px;
+}
+/* Le bouton des messages du jeu, à côté de l'annuaire ; il ouvre la messagerie du jeu, par-dessus tout */
+.portail3d.portail3d-bandeau #postbox,
+.portail3d.portail3d-bandeau #postbox * {
+  visibility: visible;
+}
+.portail3d-bandeau #postbox {
+  position: fixed;
+  z-index: 8;
+  left: 88px;
+  right: auto;
+  top: 8px;
+  pointer-events: auto;
+}
+.portail3d-bandeau:has(.mod-directory) #postbox {
+  left: 126px;
+}
+.portail3d-bandeau #post-office.visible {
+  pointer-events: auto;
+}
+/* Le menu de la ville : la colonne de gauche de la page du jeu, telle quelle, sous le petit bloc du portail. Seule la largeur des images est fixée, deux par ligne comme sur un grand écran */
+.portail3d.portail3d-colonne #content > .row > .manual-background:has(~ .town-main-content) {
+  position: fixed !important;
+  z-index: 6;
+  left: var(--m-x);
+  top: var(--m-y);
+  width: var(--m-l) !important;
+  max-width: none !important;
+  max-height: var(--m-h);
+  margin: 0 !important;
+  box-sizing: border-box;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #7e4d2a transparent;
+  visibility: visible !important;
+  pointer-events: auto;
+  animation: portail3d-menu 0.2s ease-out;
+}
+@keyframes portail3d-menu {
+  from {
+    opacity: 0;
+  }
+}
+.portail3d-colonne #content > .row > .manual-background:has(~ .town-main-content) .town-menu > .rw-6 {
+  width: 50%;
+}
+.portail3d-colonne #gma {
+  z-index: 7;
+}
+.portail3d-colonne :is(.game-clock, .game-logout, .header-directory, #postbox) {
+  z-index: 8;
+}
+@media (max-width: 759px) {
+  .portail3d-colonne.portail3d-page #portail3d-croix {
+    display: none;
+  }
+}
+/* Les leçons du jeu (« Comment jouer ? », dans cette colonne) : leur texte et leur bouton d'arrêt restent à l'écran */
+.portail3d.portail3d-bandeau #content > .toplevel:is(.text, .control),
+.portail3d.portail3d-bandeau #content > .toplevel:is(.text, .control) * {
+  visibility: visible !important;
+}
+.portail3d-bandeau #content > .toplevel:is(.text, .control) {
+  position: fixed;
+  z-index: 9;
+  pointer-events: auto;
+}
+.portail3d-bandeau #content > .toplevel.text {
+  left: max(8px, calc(50% - 200px));
+  top: auto;
+  bottom: 20px;
+  width: min(400px, calc(100vw - 16px));
+  max-height: 60vh;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.portail3d-bandeau #content > .toplevel.control {
+  top: 150px;
+}
+/* Le pied de page du jeu et son lien « Signaler une erreur », ouverts depuis le menu */
+.portail3d.portail3d-pied body > footer {
+  visibility: visible !important;
+  pointer-events: auto;
+  position: fixed;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: min(46vh, 400px);
+  margin: 0;
+  padding: 0 max(8px, calc(50vw - 475px));
+  box-sizing: border-box;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: #2b160b;
+}
+.portail3d.portail3d-pied #wrapper > .note {
+  visibility: visible;
+  pointer-events: auto;
+  position: fixed;
+  z-index: 11;
+  left: 0;
+  bottom: calc(min(46vh, 400px) + 36px);
+  margin: 0 !important;
+}
+.portail3d.portail3d-pied #content > .row > .flavour-quote {
+  visibility: visible;
+  position: fixed;
+  z-index: 11;
+  right: 0;
+  bottom: calc(min(46vh, 400px) + 36px);
+}
+#portail3d-pied {
+  all: initial;
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: min(46vh, 400px);
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 14px;
+  box-sizing: border-box;
+  font:
+    700 15px Nunito,
+    Verdana,
+    sans-serif;
+  color: #f0d79e;
+  background: #5c3219;
+  border-top: 1px solid #be9766;
+}
+#portail3d-pied > b {
+  font-variant: small-caps;
+}
+#portail3d-pied > button {
+  all: unset;
+  width: 30px;
+  height: 26px;
+  box-sizing: border-box;
+  font:
+    20px/24px Verdana,
+    sans-serif;
+  text-align: center;
+  background: #a5321c;
+  border: 1px solid #f0d79e;
+  cursor: pointer;
+}
+#portail3d-pied > button:is(:hover, :focus-visible) {
+  background: #c8452a;
+}
+/* Horloge, sortie, annuaire : ceux du jeu, dans les mêmes coins */
+.portail3d-bandeau :is(.game-clock, .game-logout, .header-directory) {
+  position: fixed;
+  z-index: 7;
+}
+.portail3d-bandeau .game-clock {
+  top: 0;
+  right: 0;
+  pointer-events: none;
+}
+.portail3d-bandeau .game-clock > div {
+  pointer-events: none;
+}
+.portail3d-bandeau .game-clock > :is(.town-time, .attack-time) {
+  pointer-events: auto;
+}
+.portail3d-bandeau .game-clock > :is(.town-day, .town-name) {
+  color: #ffe2b0;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 2px #000;
+}
+.portail3d-bandeau .game-logout {
+  z-index: 8;
+  top: 0;
+  right: 0;
+}
+.portail3d-bandeau .header-directory {
+  z-index: 8;
+  left: 50px;
+  top: 8px;
+}
+.portail3d-bandeau .mod-directory {
+  left: 88px;
+}
 /* Entre les deux, les points, les états et le sac vont ensemble sur la deuxième ligne */
-@media (min-width: 700px) and (max-width: 1019px) { .portail3d-bandeau #gma > .game-bar::before { flex-basis: calc(100vw - 600px); } }
+@media (min-width: 700px) and (max-width: 1019px) {
+  .portail3d-bandeau #gma > .game-bar::before {
+    flex-basis: calc(100vw - 600px);
+  }
+  .portail3d-bandeau #gma .text-menu:has(> :is(.back-dash, .poll-dash))::after {
+    content: none !important;
+  }
+} /* la roue du bout couvrirait la marque « Portail 3D » de la ligne suivante */
 /* Téléphone debout : l'horloge devient une ligne tout en haut, puis les pages, puis les points, les états et le sac */
 @media (max-width: 699px) {
-  .portail3d-bandeau #gma { top: 59px; } .portail3d-bandeau #gma::before { height: 59px; } .portail3d-bandeau #gma > .game-bar { justify-content: flex-start; padding: 0 3px 2px 0; } .portail3d-bandeau #gma > .game-bar::before { content: none; }
-  .portail3d-bandeau #gma .game-bar > .text-menu { flex: 1 0 100%; box-sizing: border-box; padding: 0 3px; gap: 3px; } .portail3d-bandeau #gma .text-menu::before, .portail3d-bandeau #gma .text-menu::after, .portail3d-bandeau #gma .status::before { content: none !important; }
-  .portail3d-bandeau #gma .text-menu > li:not(.burger-button, .back-dash, .poll-dash) { flex: 1 1 0; width: auto; min-width: 0; } .portail3d-bandeau #gma .text-menu > li.burger-button { margin: 2px 3px 0 0; }
-  .portail3d-bandeau #gma .game-bar > .ulcont { margin-left: 4px !important; margin-right: 0 !important; } .portail3d-bandeau #gma .game-bar > .status { margin-left: auto; } .portail3d-bandeau #gma .game-bar > .portail3d-defenses { order: 3; }
-  .portail3d-bandeau .game-clock { left: 40px; width: auto; height: 24px; display: flex; align-items: center; justify-content: flex-end; gap: 9px; padding-right: 28px; box-sizing: border-box; background: none; } .portail3d-bandeau .game-clock > div { position: static; width: auto; height: 24px !important; font-size: 1.15rem; line-height: 24px; text-shadow: 0 1px 3px #000, 0 0 2px #000 !important; } .portail3d-bandeau .game-clock > .town-name { flex: 0 1 auto; min-width: 0; } .portail3d-bandeau .game-clock > div:not(.town-name) { flex: none; } .portail3d-bandeau .game-clock > .town-time { color: #fff; } .portail3d-bandeau .game-clock > .attack-time { color: #ff8f6b; }
-  .portail3d-bandeau .header-directory { left: 3px; top: 1px; } .portail3d-bandeau .mod-directory { left: 40px; } .portail3d-bandeau:has(.mod-directory) .game-clock { left: 80px; } .portail3d-bandeau .header-directory.closed { min-width: 28px; min-height: 21px; } .portail3d-bandeau .header-directory.closed > img { width: 16px; height: 16px; } .portail3d-bandeau .game-logout { top: 1px; right: 1px; }
+  .portail3d-bandeau #gma {
+    top: 59px;
+  }
+  .portail3d-bandeau #gma::before {
+    height: 59px;
+  }
+  .portail3d-bandeau #gma > .game-bar {
+    justify-content: flex-start;
+    padding: 0 3px 2px 0;
+  }
+  .portail3d-bandeau #gma > .game-bar::before {
+    content: none;
+  }
+  .portail3d-bandeau #gma .game-bar > .text-menu {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    padding: 0 3px;
+    gap: 3px;
+    height: auto;
+  }
+  .portail3d-bandeau #gma .text-menu::before,
+  .portail3d-bandeau #gma .text-menu::after,
+  .portail3d-bandeau #gma .status::before {
+    content: none !important;
+  }
+  .portail3d-bandeau #gma .text-menu > li:not(.burger-button, .back-dash, .poll-dash) {
+    flex: 1 1 48px;
+    width: auto;
+    min-width: 0;
+  }
+  .portail3d-bandeau #gma .text-menu > li.burger-button {
+    margin: 2px 3px 0 0;
+  }
+  .portail3d-bandeau #gma .game-bar > .ulcont {
+    margin-left: 4px !important;
+    margin-right: 0 !important;
+  }
+  .portail3d-bandeau #gma .game-bar > .status {
+    margin-left: auto;
+  }
+  .portail3d-bandeau .game-clock {
+    left: 40px;
+    width: auto;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 9px;
+    padding-right: 28px;
+    box-sizing: border-box;
+    background: none;
+  }
+  .portail3d-bandeau .game-clock > div {
+    position: static;
+    width: auto;
+    height: 24px !important;
+    font-size: 1.15rem;
+    line-height: 24px;
+    text-shadow:
+      0 1px 3px #000,
+      0 0 2px #000 !important;
+  }
+  .portail3d-bandeau .game-clock > .town-name {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .portail3d-bandeau .game-clock > div:not(.town-name) {
+    flex: none;
+  }
+  .portail3d-bandeau .game-clock > .town-time {
+    color: #fff;
+  }
+  .portail3d-bandeau .game-clock > .attack-time {
+    color: #ff8f6b;
+  }
+  .portail3d-bandeau .header-directory {
+    left: 3px;
+    top: 1px;
+  }
+  .portail3d-bandeau .mod-directory {
+    left: 40px;
+  }
+  .portail3d-bandeau:has(.mod-directory) .game-clock {
+    left: 80px;
+  }
+  .portail3d-bandeau .header-directory.closed {
+    min-width: 28px;
+    min-height: 21px;
+  }
+  .portail3d-bandeau .header-directory.closed > img {
+    width: 16px;
+    height: 16px;
+  }
+  .portail3d-bandeau .game-logout {
+    top: 1px;
+    right: 1px;
+  }
 }
-@media (max-width: 479px) { .portail3d-bandeau #gma .ghoul-message { margin-top: 13px; } } /* là, la feuille du jeu réduit la jauge à rien et l'alerte passe dessous */
-@media (max-width: 519px) { .portail3d-bandeau #gma .burger-button::after { content: none; } }
+@media (max-width: 699px) {
+  .portail3d-bandeau #postbox {
+    left: 40px;
+    top: 1px;
+    padding: 2px 5px;
+  }
+  .portail3d-bandeau #postbox img {
+    width: 16px;
+    height: 16px;
+  }
+  .portail3d-bandeau:has(.mod-directory) #postbox {
+    left: 77px;
+  }
+  .portail3d-bandeau:has(#postbox:not(.hidden)) .game-clock {
+    left: 78px;
+  }
+  .portail3d-bandeau:has(#postbox:not(.hidden)):has(.mod-directory) .game-clock {
+    left: 116px;
+  }
+}
+@media (max-width: 479px) {
+  .portail3d-bandeau #gma .ghoul-message {
+    margin-top: 13px;
+  }
+} /* là, la feuille du jeu réduit la jauge à rien et l'alerte passe dessous */
+@media (max-width: 519px) {
+  .portail3d-bandeau #gma .burger-button::after {
+    content: none;
+  }
+}
 /* Téléphone couché : les mêmes éléments, moins hauts */
-@media (min-width: 700px) and (max-height: 520px) { .portail3d-bandeau #gma { top: 21px; } .portail3d-bandeau #gma::before { height: 21px; } .portail3d-bandeau #gma .text-menu > li:not(.burger-button)::after { transform: scale(.62); transform-origin: bottom; } .portail3d-bandeau .game-clock { zoom: .8; } .portail3d-bandeau .header-directory { left: 6px; top: 0; } .portail3d-bandeau .mod-directory { left: 44px; } }
+@media (min-width: 700px) and (max-height: 520px) {
+  .portail3d-bandeau #gma {
+    top: 21px;
+  }
+  .portail3d-bandeau #gma::before {
+    height: 21px;
+  }
+  .portail3d-bandeau #gma .text-menu > li:not(.burger-button)::after {
+    transform: scale(0.62);
+    transform-origin: bottom;
+  }
+  .portail3d-bandeau .game-clock {
+    zoom: 0.8;
+  }
+  .portail3d-bandeau .header-directory {
+    left: 6px;
+    top: 0;
+  }
+  .portail3d-bandeau .mod-directory {
+    left: 44px;
+  }
+  .portail3d-bandeau #postbox {
+    left: 44px;
+    top: 0;
+  }
+  .portail3d-bandeau:has(.mod-directory) #postbox {
+    left: 82px;
+  }
+}

@@ -1,0 +1,13 @@
+# Écrits par des outils : voir docs/lire-le-code.md
+src/ruine-empreintes.js
+src/ruine-signatures.js
+src/style/origine.css
+src/*.json
+assets/
+site/
+magasin/
+extension-essai/
+extension-prete/
+portail-hors-ligne.html
+*.md
+*.html

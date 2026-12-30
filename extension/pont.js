@@ -1,115 +1,523 @@
 // Sur la page du jeu : un bouton qui pose la ville 3D derrière la page, et un pont entre les deux.
-// Le panneau du portail n'est pas une copie : c'est la vraie page du jeu, avec ses boutons, déplacée par-dessus la ville par une feuille de style.
-// Le pont suit les liens du jeu quand le joueur ouvre un lieu, et lit ce que la page affiche. Il ne clique jamais un bouton d'action,
-// n'envoie rien de la partie ailleurs qu'au jeu (sauf le numéro de la ville à Fata Morgana, si le joueur le demande : src/fata.js, et la case envoyée d’un appui : src/partage.js), et ne lit ni ne cherche le jeton de protection du jeu (X-Toaster).
+// Le panneau du portail n'est pas une copie : c'est la vraie page du jeu, avec ses boutons, déplacée par-dessus la
+// ville par une feuille de style.
+// Le pont suit un lien du jeu quand le joueur ouvre un lieu (une page au plus par appui), et lit ce que la page
+// affiche. Il ne fait lui-même aucune demande au jeu, ne clique jamais un bouton d'action,
+// n'envoie rien de la partie à personne, et ne lit ni ne cherche le jeton de protection du jeu (X-Toaster).
 (() => {
-  const LIRE = [['POST', /^\/jx\/town\/(dashboard|citizens|bank|door|house\/dash|watchtower)$/], ['GET', /^\/rest\/v1\/game\/(town\/core\/building\/list|data\/(items|buildings)\?ids=[\d,]+|inventory\/\d+)$/]];
-  const BARRE = { forum: '#gma li.forum', gazette: '#gma li.town-news', ame: '#gma li.soul', aide: '#gma li.help' }, LIEU = /^town\/(dashboard|house\/dash|well|bank|citizens|constructions|door|workshop|watchtower|dump|nightwatch|catapult|trap|upgrades|visit\/\d+)$|^beyond\/desert$/, DEHORS = /^beyond\/desert(\/|$)/;
-  const MAISON = chrome.runtime.getURL('').replace(/\/$/, ''), attends = (ms) => new Promise((f) => setTimeout(f, ms)), H = document.documentElement;
-  let cadre = null, pret = false, file = Promise.resolve(), tour = 0;
-  // Rien n'est envoyé tant que le cadre n'est pas chargé (« pret ») : il demande lui-même l'état du jeu en s'ouvrant
-  const dit = (m) => pret && cadre?.contentWindow?.postMessage({ portail3d: 1, ...m }, MAISON), explore = globalThis.portail3dExploration(dit), bandeau = bandeauPortail3d(dit, () => cadre?.focus()), fleches = globalThis.portail3dFleches(dit), annuaire = globalThis.portail3dAnnuaire(dit, () => ouvert);      // exploration.js, bandeau.js, fleches.js, annuaire.js
-  globalThis.portail3dAgression?.((m) => { if (ouvert) dit(m); }, () => location.pathname.replace(/^\/jx\//, ''));      // agression.js
-
-  // Une lecture tient 20 s au plus ; si le serveur trébuche (erreur passagère, réseau coupé un instant), elle est refaite deux fois au plus, en laissant souffler le jeu
-  async function demande(chemin, o) { for (let i = 0; ; i++) { let r = null, x = null; try { r = await fetch(chemin, { ...o, signal: AbortSignal.timeout(20000) }); } catch (e) { x = e; } if (r && r.status < 500) return r; if (i > 1 || x?.name === 'TimeoutError') { if (x) throw x; return r; } await attends(i ? 3000 : 1200); } }
-
-  async function lit(methode, chemin) {
-    if (!LIRE.some(([m, re]) => m === methode && re.test(chemin))) return { statut: 403, corps: '', erreur: 'Lecture refusée par le pont' };
-    const r = await demande(chemin, methode === 'POST' ? { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-requested-with': 'XMLHttpRequest', 'x-request-intent': 'WebNavigation', 'x-render-target': 'content' } } : { headers: { accept: 'application/json' } });
-    return { statut: r.status, corps: await r.text() };
-  }
+  const BARRE = { forum: '#gma li.forum', gazette: '#gma li.town-news', ame: '#gma li.soul', aide: '#gma li.help' },
+    BARRE_ICI = { forum: /^forum/, gazette: /^game\/raventimes/, ame: /^soul/, aide: /^help/ },
+    LIEU =
+      /^town\/(dashboard|house\/dash|well|bank|citizens|constructions|door|workshop|watchtower|dump|nightwatch|catapult|trap|upgrades|visit\/\d+)$|^beyond\/desert$/,
+    DEHORS = /^beyond\/desert(\/|$)/;
+  const MAISON = chrome.runtime.getURL('').replace(/\/$/, ''),
+    attends = (ms) => new Promise((f) => setTimeout(f, ms)),
+    racine = document.documentElement;
+  let iframe = null,
+    cadrePret = false,
+    fileDemandes = Promise.resolve(),
+    derniereDemande = 0;
+  // Rien n'est envoyé tant que le cadre n'est pas chargé (« cadrePret ») : il demande lui-même l'état du jeu en s'ouvrant
+  const envoie = (message) => cadrePret && iframe?.contentWindow?.postMessage({ portail3d: 1, ...message }, MAISON),
+    explore = globalThis.portail3dExploration(envoie),
+    bandeau = bandeauPortail3d(
+      envoie,
+      () => iframe?.focus(),
+      () => pageDuJeu(),
+    ),
+    colonneGauche = globalThis.portail3dColonne(); // exploration.js, bandeau.js, colonne.js
+  globalThis.portail3dAgression?.(
+    (m) => {
+      if (ouvert) envoie(m);
+    },
+    () => location.pathname.replace(/^\/jx\//, ''),
+  ); // agression.js
 
   /* ---------- Homme ou femme : ce que chacun a réglé dans son compte ---------- */
-  // Le vôtre : lu une fois dans vos réglages ; seule la case cochée en sort, rien d'autre de cette page n'est transmis ni gardé
-  async function pronom() { const r = await fetch('/jx/soul/settings', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-requested-with': 'XMLHttpRequest', 'x-request-intent': 'WebNavigation', 'x-render-target': 'content' } }); if (!r.ok) return { statut: r.status }; const v = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('input[name="user_pronoun"]:checked')?.value; return { statut: v ? 200 : 404, sexe: v === 'male' ? 'm' : v === 'female' ? 'f' : '' }; }
-  // Celui des autres : retenu quand le jeu affiche leur bulle de profil, sans aucune requête du portail
-  const bulleVue = () => { const b = document.getElementById('user-tooltip'), i = b && [...b.querySelectorAll('img')].map((e) => e.getAttribute('src').match(/\/icons\/(fe)?male\b/)).find(Boolean), v = b?.querySelector('[x-ajax-href*="/town/visit/"]')?.getAttribute('x-ajax-href').split('/town/visit/')[1]; if (i && v) dit({ quoi: 'sexe', visite: parseInt(v, 10), sexe: i[1] ? 'f' : 'm' }); };
-  const guetBulle = new MutationObserver(bulleVue); new MutationObserver((L) => { for (const m of L) for (const n of m.addedNodes) if (n.id === 'user-tooltip') { guetBulle.disconnect(); guetBulle.observe(n, { childList: true, subtree: true }); bulleVue(); } }).observe(document.body, { childList: true });
+  // Retenu quand le jeu affiche leur bulle de profil, sans aucune requête du portail
+  const bulleVue = () => {
+    if (!ouvert) return; /* 3D fermée : rien n'est lu */
+    const bulle = document.getElementById('user-tooltip'),
+      sexe =
+        bulle &&
+        [...bulle.querySelectorAll('img')]
+          .map((e) => e.getAttribute('src').match(/\/icons\/(fe)?male\b/))
+          .find(Boolean),
+      visite = bulle
+        ?.querySelector('[x-ajax-href*="/town/visit/"]')
+        ?.getAttribute('x-ajax-href')
+        .split('/town/visit/')[1];
+    if (sexe && visite) envoie({ quoi: 'sexe', visite: parseInt(visite, 10), sexe: sexe[1] ? 'f' : 'm' });
+  };
+  const guetBulle = new MutationObserver(bulleVue);
+  new MutationObserver((changements) => {
+    for (const changement of changements)
+      for (const ajout of changement.addedNodes)
+        if (ajout.id === 'user-tooltip') {
+          guetBulle.disconnect();
+          guetBulle.observe(ajout, { childList: true, subtree: true });
+          bulleVue();
+        }
+  }).observe(document.body, { childList: true });
 
   /* ---------- Aller à une page du jeu, par ses propres liens ---------- */
-  const brouillon = () => [...document.querySelectorAll('#content textarea, #content [contenteditable="true"], #content input[type="text"]')].some((e) => (e.value ?? e.textContent ?? '').trim() && (e.value === undefined || e.value !== e.defaultValue));
-  const chemin = (e) => { try { return new URL(e.getAttribute('x-ajax-href') || '', location.href).pathname; } catch { return ''; } }, ici = () => location.pathname.replace(/^\/jx\//, '');
-  const lienJeu = (lieu) => (BARRE[lieu] ? document.querySelector(BARRE[lieu]) : [...document.querySelectorAll('[x-ajax-href]')].find((e) => chemin(e) === '/jx/' + lieu));
-  const page = () => document.querySelector('#content .town-main-content') || document.querySelector('#content > :not(#gma):not(.toplevel):not(script):not(style)');
-  // Un sac ou un coffre arrive vide, puis avec une roue : il compte comme « en cours » le temps d'être lu, 2,5 s au plus (au-delà, il est vraiment vide ou le jeu ne répond pas)
-  const vusVides = new WeakMap(), sacEnCours = (e) => { if (e.childElementCount && !e.querySelector('.loading')) { vusVides.delete(e); return false; } if (!vusVides.has(e)) vusVides.set(e, Date.now()); return Date.now() - vusVides.get(e) < 2500; };
-  const charge = () => [...document.querySelectorAll('#content :is(hordes-inventory, hordes-passive-inventory, hordes-escort-inventory)')].filter(sacEnCours).length > 0 || [...document.querySelectorAll('#content hordes-log .log-content')].some((e) => e.style.opacity) || [...document.querySelectorAll('#content hordes-log')].some((e) => !e.childElementCount) || [...document.querySelectorAll('#content hordes-map')].some((e) => !e.querySelector('.zone'));
+  const brouillon = () =>
+    [
+      ...document.querySelectorAll('#content textarea, #content [contenteditable="true"], #content input[type="text"]'),
+    ].some((e) => (e.value ?? e.textContent ?? '').trim() && (e.value === undefined || e.value !== e.defaultValue));
+  const chemin = (e) => {
+      try {
+        return new URL(e.getAttribute('x-ajax-href') || '', location.href).pathname;
+      } catch {
+        return '';
+      }
+    },
+    lieuAffiche = () => location.pathname.replace(/^\/jx\//, '');
+  const lienJeu = (lieu) =>
+    BARRE[lieu]
+      ? document.querySelector(BARRE[lieu])
+      : [...document.querySelectorAll('[x-ajax-href]')].find((e) => chemin(e) === '/jx/' + lieu);
+  const pageDuJeu = () =>
+    document.querySelector('#content .town-main-content') ||
+    document.querySelector('#content > :not(#gma):not(#poll-spacer):not(.toplevel):not(script):not(style)');
+  // Un sac ou un coffre arrive vide, puis avec une roue : il compte comme « en cours » le temps d'être lu, 2,5 s au
+  // plus (au-delà, il est vraiment vide ou le jeu ne répond pas)
+  const videsDepuis = new WeakMap(),
+    sacEnCours = (e) => {
+      if (e.childElementCount && !e.querySelector('.loading')) {
+        videsDepuis.delete(e);
+        return false;
+      }
+      if (!videsDepuis.has(e)) videsDepuis.set(e, Date.now());
+      return Date.now() - videsDepuis.get(e) < 2500;
+    };
+  const enChargement = () =>
+    [
+      ...document.querySelectorAll(
+        '#content :is(hordes-inventory, hordes-passive-inventory, hordes-escort-inventory, hordes-building-list, hordes-building-page)',
+      ),
+    ].filter(sacEnCours).length > 0 ||
+    [...document.querySelectorAll('#content hordes-log .log-content')].some((e) => e.style.opacity) ||
+    [...document.querySelectorAll('#content hordes-log')].some((e) => !e.childElementCount) ||
+    [...document.querySelectorAll('#content hordes-map')].some((e) => !e.querySelector('.zone'));
   // La nouvelle page est vue dès que le jeu la pose (rien ne tourne en attendant), 8 s au plus
-  const suit = (a) => new Promise((f) => { const av = page(), fin = (r) => { o.disconnect(); clearTimeout(t); f(r); }, voit = () => { if (page() && page() !== av) fin(true); }, o = new MutationObserver(voit), t = setTimeout(() => fin(false), 8000); o.observe(document.body, { childList: true, subtree: true }); a.click(); });
-  const maj = globalThis.portail3dMaj(brouillon);      // avis.js
+  const suisLien = (lien) =>
+    new Promise((resous) => {
+      const avant = pageDuJeu(),
+        termine = (reussi) => {
+          observateur.disconnect();
+          clearTimeout(delai);
+          resous(reussi);
+        },
+        verifie = () => {
+          if (pageDuJeu() && pageDuJeu() !== avant) termine(true);
+        },
+        observateur = new MutationObserver(verifie),
+        delai = setTimeout(() => termine(false), 8000);
+      observateur.observe(document.body, { childList: true, subtree: true });
+      lien.click();
+    });
+  const miseAJour = globalThis.portail3dMaj(brouillon); // avis.js
   // Copiée dans un document inerte : les composants du jeu n'y prennent pas vie
-  const copie = () => { const c = document.implementation.createHTMLDocument('').importNode(document.body, true); c.querySelectorAll('script, style, iframe, .portail3d-defenses').forEach((e) => e.remove()); if (DEHORS.test(ici())) c.querySelectorAll('#beyond_log_content, #content :is(textarea, input[type="text"], [contenteditable])').forEach((e) => e.remove()); /* discussions de la zone : affichées, jamais lues */ else if (!/^town\/(?!house\/(?!dash))/.test(ici())) c.querySelectorAll('#content > :not(#gma)').forEach((e) => e.remove()); /* forum, messages, âme : affichés, jamais lus (sauf les titres des sujets de la ville : affiches) */ return c.outerHTML; };
-  // Les affiches du tableau, sur la place : quand le joueur ouvre lui-même le forum de sa ville, les titres des sujets affichés, et s'ils sont épinglés. Ni messages, ni auteurs, ni requête.
-  // Seulement la première page sans filtre du forum de la ville (jamais un forum Monde) ; un sujet masqué, que seuls les modérateurs voient, est laissé de côté
-  function affiches() {
-    if (!/^forum\//.test(ici()) || !document.querySelector('#forum-list > li.selected > .tab-link[x-ajax-href$="/jx/forum/town"]') || document.querySelector('.forum-filter-list input:checked') || +(document.querySelector('[data-thread-current-page]')?.dataset.threadCurrentPage || 1) > 1) return null;
-    return [...document.querySelectorAll('.forum-note .forum-thread')].map((s) => { const t = s.querySelector('.title > div'); if (!t || t.style.color === 'red') return null; const c = t.cloneNode(true); c.querySelectorAll('.float-right, .tooltip').forEach((e) => e.remove()); return { t: c.textContent.trim().replace(/\s+/g, ' ').slice(0, 90), ep: !!s.closest('.thread-list-fa-thumbtack') }; }).filter((s) => s?.t).slice(0, 12);
+  const copie = () => {
+    const copiee = document.implementation.createHTMLDocument('').importNode(document.body, true);
+    copiee
+      .querySelectorAll('script, style, iframe, #post-office, #user-tooltip, #notifications, #modal-backdrop, dialog')
+      .forEach((e) => e.remove());
+    if (DEHORS.test(lieuAffiche()))
+      copiee
+        .querySelectorAll('#beyond_log_content, #content :is(textarea, input[type="text"], [contenteditable])')
+        .forEach((e) => e.remove()); /* discussions de la zone : affichées, jamais lues */
+    else if (!/^town\/(?!house\/(?!dash))/.test(lieuAffiche()))
+      copiee.querySelectorAll('#content > :not(#gma)').forEach((e) => e.remove());
+    /* forum, messages, âme : affichés, jamais lus (sauf les titres des sujets de la ville : affiches) */ return copiee.outerHTML;
+  };
+  // Les affiches du tableau, sur la place : quand le joueur ouvre lui-même le forum de sa ville, les titres des
+  // sujets affichés, et s'ils sont épinglés. Ni messages, ni auteurs, ni requête.
+  // Seulement la première page sans filtre du forum de la ville (jamais un forum Monde) ; un sujet masqué, que
+  // seuls les modérateurs voient, est laissé de côté
+  function titresDuForum() {
+    if (
+      !/^forum\//.test(lieuAffiche()) ||
+      !document.querySelector('#forum-list > li.selected > .tab-link[x-ajax-href$="/jx/forum/town"]') ||
+      document.querySelector('.forum-filter-list input:checked') ||
+      +(document.querySelector('[data-thread-current-page]')?.dataset.threadCurrentPage || 1) > 1
+    )
+      return null;
+    return [...document.querySelectorAll('.forum-note .forum-thread')]
+      .map((sujet) => {
+        const titre = sujet.querySelector('.title > div');
+        if (!titre || titre.style.color === 'red') return null;
+        const copieTitre = titre.cloneNode(true);
+        copieTitre.querySelectorAll('.float-right, .tooltip').forEach((e) => e.remove());
+        return {
+          t: copieTitre.textContent.trim().replace(/\s+/g, ' ').slice(0, 90),
+          ep: !!sujet.closest('.thread-list-fa-thumbtack'),
+        };
+      })
+      .filter((s) => s?.t)
+      .slice(0, 12);
   }
   // Même lieu déjà affiché : on ne le redemande que s'il date (le jeu, lui, le relit à chaque clic)
-  async function va(lieu) {
-    const clique = bandeau.prend(lieu); if (!BARRE[lieu] && !LIEU.test(lieu)) return { statut: 403, erreur: 'Lieu inconnu' }; if (brouillon()) return { statut: 409, erreur: 'Un texte est en cours d’écriture dans la page du jeu' };
-    if (clique) return (await suit(clique)) ? { statut: 200, chemin: ici() } : { statut: 504, erreur: 'La page du jeu n’a pas fini de s’afficher' };
-    const dehors = () => lieu === 'beyond/desert' && DEHORS.test(ici()); if (dehors()) return { statut: 200, chemin: ici() };
-    if (!BARRE[lieu] && ici() === lieu && Date.now() - vuA < 15000) return { statut: 200, chemin: ici() };
-    let a = lienJeu(lieu); if (!a) { const r = document.querySelector('#gma li.back-dash'); if (r && await suit(r)) { if (dehors()) return { statut: 200, chemin: ici() }; a = lienJeu(lieu); } } if (!a && /visit/.test(lieu)) { const c = lienJeu('town/citizens'); if (c && await suit(c)) a = lienJeu(lieu); } if (!a) return { statut: 404, erreur: 'La page du jeu ne propose pas ce lieu' };
-    return (await suit(a)) ? { statut: 200, chemin: ici() } : { statut: 504, erreur: 'La page du jeu n’a pas fini de s’afficher' };
+  async function vaAuLieu(lieu, dejaVu) {
+    if (!BARRE[lieu] && !LIEU.test(lieu)) return { statut: 403, erreur: 'Lieu inconnu' };
+    /* le joueur vient d'y aller lui-même, par un lien du jeu */
+    if (bandeau.arrive(lieu)) return { statut: 200, chemin: lieuAffiche() };
+    if (brouillon()) return { statut: 409, erreur: 'Un texte est en cours d’écriture dans la page du jeu' };
+    const dehors = () => lieu === 'beyond/desert' && DEHORS.test(lieuAffiche());
+    if (dehors()) return { statut: 200, chemin: lieuAffiche() };
+    if (!BARRE[lieu] && lieuAffiche() === lieu && (dejaVu || Date.now() - vueLe < 15000))
+      return { statut: 200, chemin: lieuAffiche() };
+    /* la 3D se remet en place d'elle-même : sans geste du joueur, aucune page n'est demandée */
+    if (dejaVu)
+      return BARRE[lieu] && BARRE_ICI[lieu].test(lieuAffiche())
+        ? { statut: 200, chemin: lieuAffiche() }
+        : { statut: 205, erreur: 'Une autre page est affichée' };
+    // Pas de lien vers ce lieu sur cette page : un seul pas, « Retour » ou la liste des citoyens, et le joueur
+    // choisit la suite (202)
+    const direct = lienJeu(lieu),
+      lien = direct || (/visit/.test(lieu) && lienJeu('town/citizens')) || document.querySelector('#gma li.back-dash');
+    if (!lien) return { statut: 404, erreur: 'La page du jeu ne propose pas ce lieu' };
+    if (!(await suisLien(lien))) return { statut: 504, erreur: 'La page du jeu n’a pas fini de s’afficher' };
+    return { statut: direct || dehors() || lieuAffiche() === lieu ? 200 : 202, chemin: lieuAffiche() };
   }
-  // Pour la carte vue du ciel : aller à la porte et rendre ce que la page affiche, une fois la carte dessinée
-  async function visite(lieu) { const r = await va(lieu); if (r.statut !== 200) return r; for (let i = 0; i < 80 && charge(); i++) await attends(100); return { statut: 200, corps: copie() }; }
 
   /* ---------- Le panneau : la page du jeu, posée dans le cadre dessiné par le portail ---------- */
   const STYLE = `html.portail3d, html.portail3d body { overflow: hidden !important; background: none !important; } html.portail3d body { position: relative; z-index: 1; pointer-events: none; }
-    html.portail3d #wrapper, html.portail3d body > footer, html.portail3d :is(#footer, .toplevel) *, html.portail3d:not(.portail3d-bandeau) :is(#header, #gma) * { visibility: hidden !important; } html.portail3d :is(#notifications, #modal-backdrop.active, dialog, #post-office) > * { pointer-events: auto; } html.portail3d #modal-backdrop:not(.active) * { pointer-events: none !important; } html.portail3d dialog { pointer-events: auto; }
+    html.portail3d #wrapper, html.portail3d body > footer, html.portail3d :is(#footer, .toplevel) *, html.portail3d:not(.portail3d-bandeau) :is(#header, #gma) * { visibility: hidden !important; } html.portail3d :is(#notifications, #modal-backdrop.active, dialog, #post-office) > * { pointer-events: auto; } html.portail3d #modal-backdrop:not(.active) * { pointer-events: none !important; } html.portail3d :is(dialog, #user-tooltip, #loadzone[x-stack]:not([x-stack="0"])) { pointer-events: auto; }
     html.portail3d [data-portail3d] { position: fixed !important; box-sizing: border-box !important; left: var(--p3-x) !important; top: var(--p3-y) !important; width: var(--p3-l) !important; max-width: none !important; height: auto !important; max-height: var(--p3-h) !important; margin: 0 !important; overflow: hidden auto !important; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #7e4d2a transparent; z-index: 5 !important; background: none; }
     html.portail3d.portail3d-page [data-portail3d] { visibility: visible !important; pointer-events: auto; min-height: var(--p3-min, 0) !important; } html.portail3d-neuf [data-portail3d] { animation: portail3d-vient .28s ease-out; } @keyframes portail3d-vient { from { opacity: 0; } }
     #portail3d-croix { all: initial; display: none; position: fixed; z-index: 2; left: calc(var(--p3-x) + var(--p3-l) - 46px); top: calc(var(--p3-y) + 14px); width: 30px; height: 28px; box-sizing: border-box; font: 20px/24px Verdana, sans-serif; text-align: center; color: #f0d79e; background: #a5321c; border: 1px solid #f0d79e; box-shadow: 0 0 0 1px #000; cursor: pointer; } #portail3d-croix:is(:hover, :focus-visible) { background: #c8452a; } html.portail3d-page #portail3d-croix { display: block; }
     @media (max-width: 599px) { html.portail3d-page [data-portail3d] .row-flex:has(> .cell #search_help) { padding-right: 44px; } }`;
-  let derniereH = 0, vuA = 0, tient = 0, ferme_a = 0, sorti = false, ouvert = false, boite = null, dernier = null, minuteur = 0; const taille = new ResizeObserver(() => { const p = document.querySelector('[data-portail3d]'); if (p) { derniereH = p.offsetHeight; dit({ quoi: 'haut', h: derniereH }); } });
-  // La nouvelle page garde un instant la hauteur de l'ancienne : ses registres et ses sacs arrivent après elle, le panneau ne saute pas
-  function tiens(h) { clearTimeout(tient); H.style.setProperty('--p3-min', h + 'px'); const t0 = Date.now(), lache = () => { if (charge() && Date.now() - t0 < 2500) tient = setTimeout(lache, 16); else H.style.removeProperty('--p3-min'); }; tient = setTimeout(lache, 120); }
-  // La colonne de la carte, à gauche, et les flèches : la 3D les demande parfois avant que le jeu ait rouvert la page du désert (retour du forum, de la gazette…), la demande est donc retenue et suivie dès que la page est là
-  let gaucheR = null, gaucheK = '', flechesL = null, flechesK = ''; const poseGauche = () => { const la = ouvert && DEHORS.test(ici()), r = la ? gaucheR : null, L = la ? flechesL : null, k = JSON.stringify(r), kL = JSON.stringify(L); if (k !== gaucheK) { gaucheK = k; fleches.gauche(r); } if (kL !== flechesK) { flechesK = kL; fleches.recoit(L); } };
-  function marque() { poseGauche(); const p = page(); if (!p || p.hasAttribute('data-portail3d')) return; vuA = Date.now(); const av = H.classList.contains('portail3d-page') && document.querySelector('[data-portail3d]')?.offsetHeight || derniereH; if (av && H.classList.contains('portail3d-page')) tiens(av); document.querySelectorAll('[data-portail3d]').forEach((e) => e.removeAttribute('data-portail3d')); p.setAttribute('data-portail3d', ''); taille.disconnect(); taille.observe(p); }
-  function annonce() { clearTimeout(minuteur); minuteur = setTimeout(() => { if (!ouvert || !page()) return; if (charge()) return annonce(); const neuf = page() !== dernier; dernier = page(); dit({ quoi: 'change', chemin: ici(), neuf, corps: copie(), affiches: affiches() }); }, 250); }
-  // Un compte à rebours change chaque seconde : ce n'est pas du neuf
-  const veille = new MutationObserver((L) => { if (quitte()) return; marque(); bandeau.pose(); veille.takeRecords(); /* l'encadré posé par le portail n'est pas du neuf */ if (L.some((m) => !(m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest('[x-countdown-to]'))) annonce(); });
-  function place(r) { boite = r; if (r && !H.classList.contains('portail3d-page')) { H.classList.add('portail3d-neuf'); setTimeout(() => H.classList.remove('portail3d-neuf'), 400); } if (!r) { clearTimeout(tient); H.style.removeProperty('--p3-min'); } H.classList.toggle('portail3d-page', !!r); if (r) for (const [k, v] of Object.entries({ x: r.x, y: r.y, l: r.l, h: r.h })) H.style.setProperty('--p3-' + k, Math.round(+v || 0) + 'px'); marque(); }
-
-  // Page rechargée alors que la 3D était ouverte : elle se rouvre d'elle-même. Retenu pour cet onglet seulement, oublié avec « Affichage classique »
-  const CLE = 'portail3d-ouvert', garde = (v) => { try { if (v) sessionStorage.setItem(CLE, '1'); else sessionStorage.removeItem(CLE); } catch {} }; let reprise = false, revient = false; try { reprise = !!sessionStorage.getItem(CLE); } catch {}
-  function ouvre() {
-    if (!maj.vivant()) return;      // l'extension vient d'être mise à jour : avis.js propose de recharger la page
-    if (explore.ICI()) explore.tiens();
-    if (!document.getElementById('portail3d-style')) { const s = document.createElement('style'); s.id = 'portail3d-style'; s.textContent = STYLE; document.head.append(s); }
-    if (!cadre) { pret = false; const c = cadre = document.createElement('iframe'); c.addEventListener('load', () => { if (c === cadre) pret = true; }); cadre.id = 'portail3d-cadre'; cadre.title = 'Portail 3D, script non officiel'; cadre.src = MAISON + '/portail/index.html'; cadre.allow = 'fullscreen'; cadre.style.cssText = 'all:initial;position:fixed;inset:0;width:100%;height:100%;border:0;z-index:0;background:#1b120a;color-scheme:normal'; H.append(cadre); }
-    if (!document.getElementById('portail3d-croix')) { const x = document.createElement('button'); x.id = 'portail3d-croix'; x.type = 'button'; x.textContent = '×'; x.title = 'Fermer le panneau du portail'; x.setAttribute('aria-label', x.title); x.onclick = () => dit({ quoi: 'croix' }); H.append(x); }
-    ouvert = true; sorti = reprise = false; garde(true); dit({ quoi: 'ouvert' }); cadre.style.display = 'block'; H.classList.add('portail3d'); place(boite); veille.observe(document.querySelector('#content') || document.body, { childList: true, subtree: true }); montre(); cadre.focus(); if (ferme_a) dit({ quoi: 'rouvre', apres: Date.now() - ferme_a }); dernier = null; annonce();
+  let derniereHauteur = 0,
+    vueLe = 0,
+    minuteurHauteur = 0,
+    fermeLe = 0,
+    sorti = false,
+    ouvert = false,
+    placeDemandee = null,
+    dernierePage = null,
+    minuteur = 0;
+  const taille = new ResizeObserver(() => {
+    const panneau = document.querySelector('[data-portail3d]');
+    if (panneau) {
+      derniereHauteur = panneau.offsetHeight;
+      envoie({ quoi: 'haut', h: derniereHauteur });
+    }
+  });
+  // La nouvelle page garde un instant la hauteur de l'ancienne : ses registres et ses sacs arrivent après elle, le
+  // panneau ne saute pas
+  function gardeHauteur(hauteur) {
+    clearTimeout(minuteurHauteur);
+    racine.style.setProperty('--p3-min', hauteur + 'px');
+    const debut = Date.now(),
+      lache = () => {
+        if (enChargement() && Date.now() - debut < 2500) minuteurHauteur = setTimeout(lache, 16);
+        else racine.style.removeProperty('--p3-min');
+      };
+    minuteurHauteur = setTimeout(lache, 120);
   }
-  // Mort, sans ville ou déconnecté : le jeu a sa propre page, le portail s'efface de lui-même et oublie la ville quittée
-  const HORS_JEU = /^\/jx\/(soul\/welcomeToNowhere|ghost|public)(\/|$)/, quitte = () => { if (HORS_JEU.test(location.pathname)) garde(reprise = false); if (!cadre || !HORS_JEU.test(location.pathname)) return false; if (ouvert) ferme(); sorti = false; ferme_a = 0; boite = null; cadre?.remove(); cadre = null; return true; };
-  function ferme() { ouvert = false; ferme_a = Date.now(); veille.disconnect(); bandeau.rend(); fleches.rend(); gaucheK = flechesK = 'null'; annuaire.ote(); explore.regle({ oui: false }); if (cadre) cadre.style.display = 'none'; H.classList.remove('portail3d', 'portail3d-page'); document.querySelectorAll('[data-portail3d]').forEach((e) => e.removeAttribute('data-portail3d')); montre(); }
+  // La colonne de la carte, à gauche : la 3D la demande parfois avant que le jeu ait rouvert la
+  // page du désert (retour du forum, de la gazette…), la demande est donc retenue et suivie dès que la page est là
+  let placeColonne = null,
+    derniereColonne = '';
+  const poseColonne = () => {
+    const dehors = ouvert && DEHORS.test(lieuAffiche()),
+      colonne = dehors ? placeColonne : null,
+      texteColonne = JSON.stringify(colonne);
+    if (texteColonne !== derniereColonne) {
+      derniereColonne = texteColonne;
+      colonneGauche(colonne);
+    }
+  };
+  function marquePanneau() {
+    poseColonne();
+    const panneau = pageDuJeu();
+    if (!panneau || panneau.hasAttribute('data-portail3d')) return;
+    vueLe = Date.now();
+    const hauteurAvant =
+      (racine.classList.contains('portail3d-page') && document.querySelector('[data-portail3d]')?.offsetHeight) ||
+      derniereHauteur;
+    if (hauteurAvant && racine.classList.contains('portail3d-page')) gardeHauteur(hauteurAvant);
+    document.querySelectorAll('[data-portail3d]').forEach((e) => e.removeAttribute('data-portail3d'));
+    panneau.setAttribute('data-portail3d', '');
+    taille.disconnect();
+    taille.observe(panneau);
+  }
+  function annonceChangement() {
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => {
+      if (!ouvert || !pageDuJeu()) return;
+      if (enChargement()) return annonceChangement();
+      const neuf = pageDuJeu() !== dernierePage;
+      dernierePage = pageDuJeu();
+      envoie({ quoi: 'change', chemin: lieuAffiche(), neuf, corps: copie(), affiches: titresDuForum() });
+    }, 250);
+  }
+  // Un compte à rebours change chaque seconde : ce n'est pas du neuf
+  const veille = new MutationObserver((changements) => {
+    if (quitte()) return;
+    marquePanneau();
+    bandeau.pose();
+    veille.takeRecords();
+    /* l'encadré posé par le portail n'est pas du neuf */ if (
+      changements.some(
+        (m) => !(m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest('[x-countdown-to]'),
+      )
+    )
+      annonceChangement();
+  });
+  function placePanneau(rectangle) {
+    placeDemandee = rectangle;
+    if (rectangle && !racine.classList.contains('portail3d-page')) {
+      racine.classList.add('portail3d-neuf');
+      setTimeout(() => racine.classList.remove('portail3d-neuf'), 400);
+    }
+    if (!rectangle) {
+      clearTimeout(minuteurHauteur);
+      racine.style.removeProperty('--p3-min');
+    }
+    racine.classList.toggle('portail3d-page', !!rectangle);
+    if (rectangle)
+      for (const [cote, valeur] of Object.entries({ x: rectangle.x, y: rectangle.y, l: rectangle.l, h: rectangle.h }))
+        racine.style.setProperty('--p3-' + cote, Math.round(+valeur || 0) + 'px');
+    marquePanneau();
+  }
+
+  // Page rechargée alors que la 3D était ouverte : elle se rouvre d'elle-même en ville ou dehors (rechargée sur le
+  // forum, elle attend que le joueur en revienne). Retenu pour cet onglet seulement, oublié avec « Affichage
+  // classique »
+  const CLE_OUVERT = 'portail3d-ouvert',
+    retiensOuvert = (oui) => {
+      try {
+        if (oui) sessionStorage.setItem(CLE_OUVERT, '1');
+        else sessionStorage.removeItem(CLE_OUVERT);
+      } catch {}
+    };
+  let reprise = false;
+  try {
+    reprise = !!sessionStorage.getItem(CLE_OUVERT);
+  } catch {}
+  function ouvre() {
+    if (!miseAJour.vivant()) return; // l'extension vient d'être mise à jour : avis.js propose de recharger la page
+    if (explore.ICI()) explore.tiens();
+    if (!document.getElementById('portail3d-style')) {
+      const style = document.createElement('style');
+      style.id = 'portail3d-style';
+      style.textContent = STYLE;
+      document.head.append(style);
+    }
+    if (!iframe) {
+      cadrePret = false;
+      const nouveau = (iframe = document.createElement('iframe'));
+      nouveau.addEventListener('load', () => {
+        if (nouveau === iframe) {
+          cadrePret = true;
+          placePanneau(null); /* la 3D vient de se (re)charger : elle redira où poser la page */
+        }
+      });
+      iframe.id = 'portail3d-cadre';
+      iframe.title = 'Portail 3D, script non officiel';
+      iframe.src = MAISON + '/portail/index.html';
+      iframe.allow = 'fullscreen';
+      iframe.style.cssText =
+        'all:initial;position:fixed;inset:0;width:100%;height:100%;border:0;z-index:0;background:#1b120a;color-scheme:normal';
+      racine.append(iframe);
+    }
+    if (!document.getElementById('portail3d-croix')) {
+      const croix = document.createElement('button');
+      croix.id = 'portail3d-croix';
+      croix.type = 'button';
+      croix.textContent = '×';
+      croix.title = 'Fermer le panneau du portail';
+      croix.setAttribute('aria-label', croix.title);
+      croix.onclick = () => envoie({ quoi: 'croix' });
+      racine.append(croix);
+    }
+    ouvert = true;
+    sorti = reprise = false;
+    retiensOuvert(true);
+    envoie({ quoi: 'ouvert' });
+    iframe.style.display = 'block';
+    racine.classList.add('portail3d');
+    placePanneau(placeDemandee);
+    veille.observe(document.querySelector('#content') || document.body, { childList: true, subtree: true });
+    actualise();
+    iframe.focus();
+    if (fermeLe) envoie({ quoi: 'rouvre', apres: Date.now() - fermeLe });
+    dernierePage = null;
+    annonceChangement();
+  }
+  // Mort, sans ville ou déconnecté : le jeu a sa propre page, le portail s'efface de lui-même et oublie la ville
+  // quittée
+  const HORS_JEU = /^\/jx\/(soul\/welcomeToNowhere|ghost|public)(\/|$)/,
+    quitte = () => {
+      if (HORS_JEU.test(location.pathname)) retiensOuvert((reprise = false));
+      if (!iframe || !HORS_JEU.test(location.pathname)) return false;
+      if (ouvert) ferme();
+      sorti = false;
+      fermeLe = 0;
+      placeDemandee = null;
+      iframe?.remove();
+      iframe = null;
+      return true;
+    };
+  function ferme() {
+    ouvert = false;
+    fermeLe = Date.now();
+    veille.disconnect();
+    bandeau.rend();
+    colonneGauche(null);
+    derniereColonne = 'null';
+    explore.regle({ oui: false });
+    if (iframe) iframe.style.display = 'none';
+    racine.classList.remove('portail3d', 'portail3d-page');
+    document.querySelectorAll('[data-portail3d]').forEach((e) => e.removeAttribute('data-portail3d'));
+    actualise();
+  }
 
   addEventListener('message', async (e) => {
-    if (!cadre || e.source !== cadre.contentWindow || e.origin !== MAISON || e.data?.portail3d !== 1) return; pret = true; const { id, quoi, methode, chemin, lieu } = e.data, rend = (r) => dit({ id, ...r });
-    if (quoi === 'ferme') { ferme(); sorti = !!e.data.dehors; garde(sorti); return; } if (quoi === 'place') return place(e.data.r || null); if (quoi === 'explore') { if (ouvert) explore.regle(e.data); return; } if (quoi === 'bandeau') { if (ouvert) { bandeau.recoit(e.data); veille.takeRecords(); } return; } if (quoi === 'foyer') return bandeau.foyer(); if (quoi === 'fata') return annuaire.etat(e.data); if (quoi === 'gauche') { gaucheR = e.data.r || null; return poseGauche(); } if (quoi === 'fleches') { flechesL = e.data.L || null; return poseGauche(); }
-    try { if (quoi === 'ici') { for (const t0 = Date.now(); DEHORS.test(ici()) && charge() && Date.now() - t0 < 4000;) await attends(50); rend({ statut: 200, chemin: ici(), corps: copie() }); } else if (quoi === 'pronom') rend(await pronom()); else if (quoi === 'lit') rend(await lit(String(methode), String(chemin))); else if (quoi === 'visite' || quoi === 'va') { const n = quoi === 'va' ? ++tour : 0, p = file.then(() => (n && n !== tour ? { statut: 499, erreur: 'Un autre lieu a été ouvert entre-temps' } : (quoi === 'va' ? va : visite)(String(lieu))));      /* clics rapides : seul le dernier lieu est demandé au jeu */ file = p.catch(() => {}); const r = await p; if (e.data.vide && r.statut === 200) { marque(); for (const t0 = Date.now(); charge() && Date.now() - t0 < 1200;) await attends(16); } rend(r); if (quoi === 'va' && r.statut !== 499) { marque(); annonce(); } } } catch (x) { rend({ statut: 0, erreur: String(x.message || x) }); }
+    if (!iframe || e.source !== iframe.contentWindow || e.origin !== MAISON || e.data?.portail3d !== 1) return;
+    cadrePret = true;
+    const { id, quoi, lieu } = e.data,
+      reponds = (reponse) => envoie({ id, ...reponse });
+    if (quoi === 'ferme') {
+      ferme();
+      sorti = !!e.data.dehors;
+      retiensOuvert(sorti);
+      return;
+    }
+    if (quoi === 'place') return placePanneau(e.data.r || null);
+    if (quoi === 'explore') {
+      if (ouvert) explore.regle(e.data);
+      return;
+    }
+    if (quoi === 'bandeau') {
+      if (ouvert) {
+        bandeau.recoit(e.data);
+        veille.takeRecords();
+      }
+      return;
+    }
+    if (quoi === 'foyer') return bandeau.foyer();
+    if (quoi === 'gauche') {
+      placeColonne = e.data.r || null;
+      return poseColonne();
+    }
+    try {
+      if (quoi === 'ici') {
+        for (const debut = Date.now(); enChargement() && Date.now() - debut < 4000;) await attends(50);
+        reponds({ statut: 200, chemin: lieuAffiche(), corps: copie() });
+      } else if (quoi === 'va') {
+        const numero = ++derniereDemande,
+          reponse = fileDemandes.then(() =>
+            numero !== derniereDemande
+              ? { statut: 499, erreur: 'Un autre lieu a été ouvert entre-temps' }
+              : vaAuLieu(String(lieu), !!e.data.deja),
+          );
+        /* clics rapides : seul le dernier lieu est demandé au jeu */ fileDemandes = reponse.catch(() => {});
+        const resultat = await reponse;
+        if (e.data.vide && resultat.statut < 300) {
+          marquePanneau();
+          for (const debut = Date.now(); enChargement() && Date.now() - debut < 1200;) await attends(16);
+        }
+        reponds(resultat);
+        if (resultat.statut !== 499) {
+          marquePanneau();
+          annonceChangement();
+        }
+      }
+    } catch (erreur) {
+      reponds({ statut: 0, erreur: String(erreur.message || erreur) });
+    }
   });
-  // L'arme que le joueur vient de choisir dans la page du jeu : on lit l'image du bouton cliqué, sans rien retenir ni ralentir, pour que la 3D montre le bon geste
-  addEventListener('click', (e) => { if (!ouvert || !e.isTrusted) return; const b = e.target.closest?.('#attack-btn, [x-action-id]'); if (!b) return; const i = b.id === 'attack-btn' ? 'poing' : b.querySelector('img[src*="/item_"]')?.getAttribute('src').match(/\/item_([a-z0-9_]+)\./)?.[1]; if (i) dit({ quoi: 'arme', i }); }, { capture: true, passive: true });
-  addEventListener('keydown', (e) => { if (ouvert && e.key === 'Escape' && !document.querySelector('dialog[open], #modal-backdrop.active')) dit({ quoi: 'echap' }); });
+  // L'arme que le joueur vient de choisir dans la page du jeu : on lit l'image du bouton cliqué, sans rien retenir
+  // ni ralentir, pour que la 3D montre le bon geste
+  addEventListener(
+    'click',
+    (e) => {
+      if (!ouvert || !e.isTrusted) return;
+      const boutonClique = e.target.closest?.('#attack-btn, [x-action-id]');
+      if (!boutonClique) return;
+      const arme =
+        boutonClique.id === 'attack-btn'
+          ? 'poing'
+          : boutonClique
+              .querySelector('img[src*="/item_"]')
+              ?.getAttribute('src')
+              .match(/\/item_([a-z0-9_]+)\./)?.[1];
+      if (arme) envoie({ quoi: 'arme', i: arme });
+    },
+    { capture: true, passive: true },
+  );
+  addEventListener('keydown', (e) => {
+    if (ouvert && e.key === 'Escape' && !document.querySelector('dialog[open], #modal-backdrop.active'))
+      envoie({ quoi: 'echap' });
+  });
 
-  // Le bouton d'ouverture : une pancarte, dans son propre arbre pour que ni le style du jeu ni le nôtre ne débordent. Il dit toujours que c'est un script non officiel
-  const b = document.createElement('div'); b.id = 'portail3d-bouton'; b.style.cssText = 'all:initial;z-index:9000;display:none'; b.addEventListener('click', (e) => { if (!e.isTrusted) return; if (maj.vivant()) return ouvre(); if (brouillon()) return maj.recharge(); garde(true); location.reload(); /* extension mise à jour depuis : la page se recharge et la 3D s'ouvre */ }); H.append(b);
-  { const o = b.attachShadow({ mode: 'open' }), st = document.createElement('style'), k = document.createElement('button'), im = document.createElement('i'), t = document.createElement('b'), n = document.createElement('small');
-    st.textContent = `button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; width: 132px; padding: 5px 5px 7px; font: 700 13px/1.25 Nunito, Verdana, sans-serif; text-align: center; color: #f0d79e; cursor: pointer; background: linear-gradient(#7e4d2a, #5c3219); border: 1px solid #1f0f07; border-radius: 4px; box-shadow: inset 0 0 0 1px #a8703f, 0 3px 9px rgba(0, 0, 0, .55); transition: transform .15s, filter .15s; }
+  // Le bouton d'ouverture : une pancarte, dans son propre arbre pour que ni le style du jeu ni le nôtre ne
+  // débordent. Il dit toujours que c'est un script non officiel
+  const bouton = document.createElement('div');
+  bouton.id = 'portail3d-bouton';
+  bouton.style.cssText = 'all:initial;z-index:9000;display:none';
+  bouton.addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
+    if (miseAJour.vivant()) return ouvre();
+    if (brouillon()) return miseAJour.recharge();
+    retiensOuvert(true);
+    location.reload(); /* extension mise à jour depuis : la page se recharge et la 3D s'ouvre */
+  });
+  racine.append(bouton);
+  {
+    const arbre = bouton.attachShadow({ mode: 'open' }),
+      style = document.createElement('style'),
+      pancarte = document.createElement('button'),
+      vignette = document.createElement('i'),
+      titre = document.createElement('b'),
+      mention = document.createElement('small');
+    style.textContent = `button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; width: 132px; padding: 5px 5px 7px; font: 700 13px/1.25 Nunito, Verdana, sans-serif; text-align: center; color: #f0d79e; cursor: pointer; background: linear-gradient(#7e4d2a, #5c3219); border: 1px solid #1f0f07; border-radius: 4px; box-shadow: inset 0 0 0 1px #a8703f, 0 3px 9px rgba(0, 0, 0, .55); transition: transform .15s, filter .15s; }
       button:hover { transform: translateY(-2px); filter: brightness(1.12); } button:focus-visible { outline: 2px solid #ffdc00; outline-offset: 2px; } button:active { transform: none; }
       i { display: block; width: 100%; height: 92px; margin-bottom: 6px; background: url("/*TOUR*/") center 0 / cover; border: 1px solid #1f0f07; box-sizing: border-box; border-radius: 2px; } b { display: block; font-variant: small-caps; font-size: 15px; letter-spacing: .02em; color: #fff; text-shadow: 0 1px 2px #000; } small { display: block; font-size: 10px; font-weight: 400; color: #f0d79e; }
       :host(.etroit) button { width: 30px; padding: 3px 3px 8px; } :host(.etroit) i { height: 24px; } :host(.etroit) :is(b, small) { writing-mode: vertical-rl; white-space: nowrap; line-height: 22px; } :host(.etroit) small { margin-top: 6px; }
       :host(.bas) button { flex-flow: row wrap; justify-content: center; gap: 0 9px; width: 100%; border-radius: 0; } :host(.bas) i { width: 34px; height: 34px; margin: 0; } @media (prefers-reduced-motion: reduce) { button { transition: none; } }`;
-    k.type = 'button'; k.title = 'Voir la ville en 3D derrière la page du jeu. Rien n’est joué à votre place.'; t.textContent = 'Jouer en 3D'; n.textContent = 'script non officiel, v' + chrome.runtime.getManifest().version; k.append(im, t, n); o.append(st, k); }
-  // Il reste dans la marge pour ne rien cacher du jeu : pancarte si elle est large, debout si elle est étroite, au bout de la page s'il n'y en a pas
-  const range = () => { const m = (H.clientWidth - 950) / 2, s = b.style, bas = m < 36; b.className = bas ? 'bas' : m < 150 ? 'etroit' : ''; s.position = bas ? 'static' : 'fixed'; s.left = bas ? '' : m < 150 ? '3px' : '8px'; s.bottom = bas ? '' : '10px'; s.width = bas ? '100%' : ''; };
-  // Le jeu change de page sans recharger : le bouton n'est montré qu'en ville, sur une case du désert et dans un bâtiment. Revenu à la page du jeu pendant une exploration, on retrouve la 3D en sortant, ou par le bouton.
-  const montre = () => { if (quitte()) return; range(); poseGauche(); explore.lache(); const ville = /^\/jx\/town(\/|$)/.test(location.pathname) || DEHORS.test(ici()); if (!ouvert && page() && (sorti && ville || reprise && (ville || explore.ICI()))) return ouvre(); if (reprise && !ouvert && !ville && !explore.ICI() && !revient && page()) { const r = document.querySelector('#gma li.back-dash'); if (r) { revient = true; suit(r); } }   /* rechargée sur le forum, l’âme… : le lien « Retour » du jeu ramène en ville ou sur la case */ b.style.display = !ouvert && (ville || explore.ICI()) ? 'block' : 'none'; }; montre(); setInterval(montre, 1000); if (reprise) { const vite = setInterval(() => { if (reprise) montre(); if (!reprise) clearInterval(vite); }, 60); setTimeout(() => clearInterval(vite), 8000); } addEventListener('resize', range);
+    pancarte.type = 'button';
+    pancarte.title = 'Voir la ville en 3D derrière la page du jeu. Rien n’est joué à votre place.';
+    titre.textContent = 'Jouer en 3D';
+    mention.textContent = 'script non officiel, v' + chrome.runtime.getManifest().version;
+    pancarte.append(vignette, titre, mention);
+    arbre.append(style, pancarte);
+  }
+  // Il reste dans la marge pour ne rien cacher du jeu : pancarte si elle est large, debout si elle est étroite, au
+  // bout de la page s'il n'y en a pas
+  const rangeBouton = () => {
+    const marge = (racine.clientWidth - 950) / 2,
+      style = bouton.style,
+      enBas = marge < 36;
+    bouton.className = enBas ? 'bas' : marge < 150 ? 'etroit' : '';
+    style.position = enBas ? 'static' : 'fixed';
+    style.left = enBas ? '' : marge < 150 ? '3px' : '8px';
+    style.bottom = enBas ? '' : '10px';
+    style.width = enBas ? '100%' : '';
+  };
+  // Le jeu change de page sans recharger : le bouton n'est montré qu'en ville, sur une case du désert et dans un
+  // bâtiment. Revenu à la page du jeu pendant une exploration, on retrouve la 3D en sortant, ou par le bouton.
+  const actualise = () => {
+    if (quitte()) return;
+    rangeBouton();
+    poseColonne();
+    explore.lache();
+    const ville = /^\/jx\/town(\/|$)/.test(location.pathname) || DEHORS.test(lieuAffiche());
+    if (!ouvert && pageDuJeu() && ((sorti && ville) || (reprise && (ville || explore.ICI())))) return ouvre();
+    bouton.style.display = !ouvert && (ville || explore.ICI()) ? 'block' : 'none';
+  };
+  actualise();
+  setInterval(actualise, 1000);
+  if (reprise) {
+    const vite = setInterval(() => {
+      if (reprise) actualise();
+      if (!reprise) clearInterval(vite);
+    }, 60);
+    setTimeout(() => clearInterval(vite), 8000);
+  }
+  addEventListener('resize', rangeBouton);
 })();

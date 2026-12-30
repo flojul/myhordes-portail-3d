@@ -44,4 +44,5 @@ export { default as b_item_hmeat } from '../assets/jeu/divers/b_item_hmeat.gif';
 export { default as b_item_acid } from '../assets/jeu/divers/b_item_acid.gif';
 export { default as b_item_pet_pig } from '../assets/jeu/divers/b_item_pet_pig.gif';
 export { default as b_item_tube } from '../assets/jeu/divers/b_item_tube.gif';
-export { default as puits } from '../assets/jeu/divers/small_well.gif'; export * from './icones2.js';
+export { default as puits } from '../assets/jeu/divers/small_well.gif';
+export * from './icones2.js';

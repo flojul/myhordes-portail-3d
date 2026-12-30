@@ -27,6 +27,9 @@ Réglé le 2026-12-27. Pour le refaire, avec le même compte Google que le magas
 
 Clé perdue ou montrée par erreur : la supprimer dans Google Cloud (« Clés »), en créer une autre et remplacer le secret.
 
+## Avant chaque version
+Le règlement des scripts de MyHordes demande que le joueur puisse lire ce que fait le script avant de l'installer, et qu'il soit prévenu quand une mise à jour ajoute une fonction importante. Donc : relire la fiche ci-dessous, et écrire ce qui change en haut de `src/nouveautes.js` : la page « Nouveautés » s'ouvre une fois après la mise à jour.
+
 ## À chaque version, à la main
 Augmenter `version` dans `extension/manifest.json`, refaire le ZIP, « Package » → « Importer un nouveau package », puis envoyer. Chrome l'installe chez les joueurs dans les heures qui suivent l'acceptation.
 
@@ -38,9 +41,15 @@ Augmenter `version` dans `extension/manifest.json`, refaire le ZIP, « Package �
 **Description :**
 > Votre ville MyHordes en 3D, derrière les vraies pages du jeu.
 >
-> Un bouton « Jouer en 3D » apparaît dans la marge du jeu. Il ouvre votre ville en 3D : maisons selon leur vrai niveau, chantiers, habitants, remparts, désert, zombies et bâtiments à explorer. Quand vous cliquez un lieu, le panneau qui s'ouvre est la vraie page du jeu, avec ses vrais boutons.
+> **Ce que ça fait.** Un bouton « Jouer en 3D » apparaît dans la marge du jeu. Il ouvre votre ville en 3D derrière la page : maisons selon leur vrai niveau, chantiers, habitants, remparts. Quand vous cliquez un bâtiment, le portail suit le lien du jeu vers cette page, et le panneau qui s'ouvre est la vraie page, avec ses vrais boutons. Le bandeau, le menu de la ville et, dehors, la carte avec ses flèches sont ceux du jeu, seulement déplacés. Dehors, la 3D montre la case où vous êtes ; la vue du ciel reprend la carte que le jeu vous affiche. Dans un hôpital, un hôtel ou un bunker, le couloir est montré en 3D, à la place de l'image du jeu (« Page du jeu » la rend). « Affichage classique » vous ramène au jeu à tout moment.
 >
-> Script non officiel, fait par un fan. Il ne joue pas à votre place : aucune action n'est faite ni décidée automatiquement. Il n'envoie rien ailleurs qu'au jeu : ni serveur, ni compte, ni publicité, ni mesure d'audience. « Affichage classique » vous ramène au jeu à tout moment.
+> **Ce que ça ne fait pas.** Aucune action n'est faite ni décidée à votre place : c'est vous qui cliquez. Le portail ne demande rien au jeu de lui-même : la ville se complète avec les pages que vous ouvrez.
+>
+> **Ce que ça lit.** Seulement ce qui est affiché sur les pages du jeu que vous ouvrez pendant que la 3D est ouverte : votre citoyen, la ville, les citoyens, les chantiers, la banque, votre maison, votre sac, la carte, les registres, l'icône homme ou femme des bulles de profil, l'image du couloir dans un bâtiment. Du forum de votre ville, seulement les titres des sujets ; jamais les messages, ni les messages privés.
+>
+> **Ce que ça garde.** Dans votre navigateur seulement : la dernière vue de la ville, ces titres, ces icônes, vos réglages et l'apparence de votre personnage. Rien n'est envoyé à personne : ni serveur, ni compte, ni publicité, ni mesure d'audience.
+>
+> Script non officiel, fait par un fan.
 >
 > À vos risques : vous utilisez ce portail à vos propres risques. Ses auteurs et contributeurs ne pourront pas être tenus responsables d’une sanction (avertissement, suspension, bannissement), de la perte d’un citoyen, de PA ou d’objets, ni de toute autre conséquence de son utilisation, dans les limites permises par la loi.
 >
@@ -49,13 +58,13 @@ Augmenter `version` dans `extension/manifest.json`, refaire le ZIP, « Package �
 > Gratuit, sans usage commercial, code ouvert (AGPL-3.0) : https://github.com/flojul/myhordes-portail-3d. Images et textes du jeu : MyHordes, d'après Hordes de Motion Twin, CC BY-NC-SA 4.0. Ni fait ni approuvé par l'équipe de MyHordes ou par Motion Twin.
 
 ## Ce qui change entre les deux versions
-La copie GitHub se met à jour elle-même (`extension/maj/`, liste des fichiers écrite par `outils/maj.mjs` dans `site/maj/`). Le magasin interdit d'aller chercher du code ailleurs : `outils/magasin.mjs` enlève tout cela du paquet et s'arrête s'il en reste. Dans les deux, `avis.js` propose de recharger la page du jeu quand l'extension vient d'être remplacée.
+La copie GitHub peut se mettre à jour sur un appui du joueur, jamais toute seule (`extension/maj/`, liste des fichiers écrite par `outils/maj.mjs` dans `site/maj/`). Le magasin interdit d'aller chercher du code ailleurs : `outils/magasin.mjs` enlève tout cela du paquet et s'arrête s'il en reste. Dans les deux, `avis.js` propose de recharger la page du jeu quand l'extension vient d'être remplacée.
 
 ## Page « Confidentialité »
 - **Objectif unique :** afficher en 3D la ville du joueur sur les sites du jeu MyHordes.
-- **Accès aux sites (myhordes.eu, .fr, .de, myhord.es) :** nécessaire pour lire l'état de la partie que le jeu affiche déjà et placer la 3D derrière la page. Aucun autre site n'est concerné.
-- **Code distant :** non. Tout le code et tous les modèles sont dans le paquet. Le code est réduit, pas masqué ; les sources sont sur GitHub.
-- **Données :** cocher « Contenu de sites Web » (l'état de la partie, gardé dans le navigateur seulement). L'extension lit aussi le pronom choisi dans les réglages du jeu : si le formulaire le range dans « Informations permettant d'identifier personnellement l'utilisateur », cocher aussi cette case. Cocher les trois engagements : pas de vente, pas d'autre usage, pas de solvabilité.
+- **Accès aux sites (myhordes.eu, .fr, .de, myhord.es) :** nécessaire pour lire ce qui est affiché sur les pages que le joueur ouvre, sans aucune demande de l'extension au jeu, et placer la 3D derrière la page. Aucun autre site n'est concerné.
+- **Code distant :** non. Tout le code et tous les modèles sont dans le paquet. Le code du paquet n'est ni réduit ni masqué ; les sources sont sur GitHub.
+- **Données :** cocher « Contenu de sites Web » (l'état de la partie, gardé dans le navigateur seulement). L'extension retient aussi l'icône homme ou femme des bulles de profil affichées par le jeu : si le formulaire la range dans « Informations permettant d'identifier personnellement l'utilisateur », cocher aussi cette case. Cocher les trois engagements : pas de vente, pas d'autre usage, pas de solvabilité.
 - **Règles de confidentialité :** https://github.com/flojul/myhordes-portail-3d/blob/main/CONFIDENTIALITE.md
 
 ## Images
